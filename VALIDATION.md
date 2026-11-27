@@ -1,3 +1,27 @@
+# Vérification — IPTV Flow 1.0.2
+
+Date : 28 novembre 2026.
+
+- Problème reproduit sur la version 1.0.1 par injection de vrais événements tactiles au centre du bouton natif Pause : la vidéo continuait à jouer. Journal : `verification/pause-before-1.0.2.log`.
+- Correction : suppression de la couche Compose transparente qui absorbait les appuis au-dessus du lecteur. Les gestes verticaux sont traités par PlayerView uniquement quand les commandes sont masquées. Les appuis restent transmis aux boutons natifs.
+- Compilation locale debug / release, 13 tests unitaires et Lint réussis : 0 erreur, 17 avertissements.
+- Compilation GitHub Actions réussie sur le commit applicatif `fa21478169b430771c83caead84795f512621800` : https://github.com/Axox93/iptv-flow/actions/runs/46079385631 . 13 tests unitaires réussis, Lint : 0 erreur, 18 avertissements. Artefacts APK et rapports récupérés.
+- APK distribué : véritable APK compilé sur GitHub, resigné localement avec le certificat existant pour permettre une mise à jour sans désinstallation. Les 312 entrées de contenu, hors fichiers de signature, sont identiques avant et après signature.
+- 10 tests Android instrumentés réussis sur cet APK release en 26,222 secondes : tablette émulée Android 15 / API 35, x86_64, 1280 × 800.
+- Nouveau test : appuis tactiles sur Pause puis Lecture, vidéo arrêtée et reprise effective, pour un film et un épisode de série. Vérification du geste de luminosité après masquage des commandes. Le clip de test dure 1,024 seconde et est lu en boucle ; le test accepte le retour du curseur au début lors de la reprise.
+- Autres contrôles réussis : plein écran, zapping D-pad, audio AAC / E-AC-3, parcours tactile / télécommande, Room, Keystore et conservation des préférences.
+- Signature APK et alignement 16 Ko validés. Certificat SHA-256 : `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+- Installation en mise à jour réussie ; démarrage à froid de la release en 1 644 ms après effacement des seules données de test de l’émulateur.
+
+APK GitHub avant signature : SHA-256 `642ef39d88112fe232ffa26bf27921b805399eab513823c40448f3af9fc259f3`.
+APK final distribué : SHA-256 `e07b43def541dda8f7abb0402c19f018c46afe6a8980025e7bd0d6b00b153ea0`.
+
+Les tests ne constituent pas une validation matérielle sur Honor Pad ni une validation sur un fournisseur réel. Aucun abonnement ni flux de démonstration ne figure dans la release.
+
+Résultats historiques des versions précédentes :
+
+---
+
 # Vérification — IPTV Flow 1.0.1
 
 Date : 27 novembre 2026.

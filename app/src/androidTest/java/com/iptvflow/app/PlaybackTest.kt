@@ -158,7 +158,14 @@ class PlaybackTest {
                 android.os.SystemClock.sleep(300)
                 rule.runOnUiThread { assertTrue("Paused $kind still advances",kotlin.math.abs(position-view!!.player!!.currentPosition)<100) }
                 tap(button)
-                rule.waitUntil(5000) { rule.runOnUiThread { playing=view!!.player!!.isPlaying && view!!.player!!.currentPosition>position }; playing }
+                // This 1.024 s sample loops; resumed progress may wrap below the paused position.
+                try {
+                    rule.waitUntil(5000) { rule.runOnUiThread { playing=view!!.player!!.isPlaying && view!!.player!!.currentPosition!=position }; playing }
+                } catch(e: Throwable) {
+                    var state=""
+                    rule.runOnUiThread { val p=view!!.player!!; state="kind=$kind pausedAt=$position now=${p.currentPosition} duration=${p.duration} ready=${p.playWhenReady} playing=${p.isPlaying} state=${p.playbackState} button=${button.contentDescription}" }
+                    throw AssertionError("Touch resume failed: $state",e)
+                }
                 rule.runOnUiThread {
                     val lp=rule.activity.window.attributes; lp.screenBrightness=0.5f; rule.activity.window.attributes=lp
                     view!!.hideController()

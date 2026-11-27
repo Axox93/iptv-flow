@@ -1,0 +1,41 @@
+INSTRUMENTATION_STATUS: class=com.iptvflow.app.PlaybackTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.iptvflow.app.PlaybackTest:
+INSTRUMENTATION_STATUS: test=tabletTouchPausesAndResumesFilmsAndEpisodes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iptvflow.app.PlaybackTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:378)
+	at com.iptvflow.app.PlaybackTest.tabletTouchPausesAndResumesFilmsAndEpisodes(PlaybackTest.kt:155)
+
+INSTRUMENTATION_STATUS: stream=
+Error in tabletTouchPausesAndResumesFilmsAndEpisodes(com.iptvflow.app.PlaybackTest):
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:378)
+	at com.iptvflow.app.PlaybackTest.tabletTouchPausesAndResumesFilmsAndEpisodes(PlaybackTest.kt:155)
+
+INSTRUMENTATION_STATUS: test=tabletTouchPausesAndResumesFilmsAndEpisodes
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 13.563
+There was 1 failure:
+1) tabletTouchPausesAndResumesFilmsAndEpisodes(com.iptvflow.app.PlaybackTest)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:378)
+	at com.iptvflow.app.PlaybackTest.tabletTouchPausesAndResumesFilmsAndEpisodes(PlaybackTest.kt:155)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

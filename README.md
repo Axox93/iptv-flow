@@ -12,7 +12,7 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour la version 1.0.0 sans désinstallation, télécharger **IPTV-Flow-1.0.1.apk** dans [la version 1.0.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.0.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour mettre à jour les versions 1.0.0 et 1.0.1 sans désinstallation, télécharger **IPTV-Flow-1.0.2.apk** dans [la version 1.0.2](https://github.com/Axox93/iptv-flow/releases/tag/v1.0.2-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
 
 ## Compiler sur GitHub
 
@@ -151,3 +151,9 @@ Le décodeur logiciel FFmpeg est préféré pour les pistes audio, notamment AC-
 Sources correspondantes et instructions de reconstruction/remplacement de la bibliothèque : https://repo.maven.apache.org/maven2/io/put/media3-ffmpeg-decoder/1.11.1+2/media3-ffmpeg-decoder-1.11.1+2-ffmpeg-source.tar.xz . Le code Java/JNI est Apache-2.0 et FFmpeg LGPL-2.1-or-later ; consulter les notices complètes. L’application ne bloque pas le remplacement de libffmpegJNI.so par une version reconstruite.
 
 Films et épisodes ouvrent le lecteur en plein écran immersif. En TV, toucher l’aperçu, choisir « Plein écran » ou valider une deuxième fois la même chaîne agrandit la lecture. Les barres Android sont masquées et restent accessibles par balayage. Retour quitte le lecteur et restaure les barres.
+
+## Correctif 1.0.2 — commandes tactiles du lecteur
+
+La zone des gestes ne recouvre plus les boutons natifs Media3. Pause et reprise sont vérifiées avec de véritables appuis à l’écran, sur un film et un épisode. Les gestes verticaux de luminosité et de volume démarrent sur la vidéo lorsque les commandes sont masquées ; les commandes visibles conservent leurs interactions natives.
+
+La release 1.0.2 provient de la compilation GitHub Actions, puis reçoit localement le même certificat de développement que les anciennes versions afin de préserver la mise à jour. Aucun code, ressource ou bibliothèque de cet APK ne change lors de cette signature. Les 10 tests Android sont exécutés sur cet APK de release. Les détails et résultats se trouvent dans `VALIDATION.md`.
