@@ -1,6 +1,6 @@
 # IPTV Flow
 
-[![Android APK](https://github.com/Msoumaya2019/iptv-flow/actions/workflows/android.yml/badge.svg)](https://github.com/Msoumaya2019/iptv-flow/actions/workflows/android.yml)
+[![Android APK](https://github.com/Axox93/iptv-flow/actions/workflows/android.yml/badge.svg)](https://github.com/Axox93/iptv-flow/actions/workflows/android.yml)
 
 <img src="docs/icon.svg" width="96" alt="Icône IPTV Flow" />
 
@@ -9,6 +9,10 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 **Aucun abonnement, chaîne, film, affiche ou flux de démonstration n’est intégré à l’application.** Les données sont exclusivement celles du fournisseur Xtream configuré par l’utilisateur. La référence graphique guide les couleurs, les grandes cartes et la navigation ; ses films et logos de chaînes ne sont pas embarqués.
 
 **État : version initiale fonctionnelle, à qualifier sur fournisseur et matériel réels.** Les fonctions développées, vérifiées et restant à compléter sont distinguées dans [État du projet](ETAT_DU_PROJET.md).
+
+## Télécharger la version installable
+
+Pour mettre à jour la version 1.0.0 sans désinstallation, télécharger **IPTV-Flow-1.0.1.apk** dans [la version 1.0.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.0.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
 
 ## Compiler sur GitHub
 
