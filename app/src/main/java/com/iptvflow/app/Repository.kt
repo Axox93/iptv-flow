@@ -1,0 +1,133 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.iptvflow.app
+
+import android.app.Application
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.work.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+class FlowApp: Application() {
+    val database by lazy { Room.databaseBuilder(this,FlowDatabase::class.java,"iptv_flow.db").build() }
+    val prefs by lazy { Preferences(this) }
+    val repo by lazy { Repository(database,prefs) }
+    override fun onCreate() { super.onCreate(); androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF) }
+    fun schedule(hours: Int) {
+        val manager=WorkManager.getInstance(this)
+        if(hours==0) { manager.cancelUniqueWork("catalog_refresh"); return }
+        manager.enqueueUniquePeriodicWork("catalog_refresh",ExistingPeriodicWorkPolicy.UPDATE,PeriodicWorkRequestBuilder<CatalogWorker>(hours.toLong(),TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+    }
+}
+class CatalogWorker(context: android.content.Context,params: WorkerParameters): CoroutineWorker(context,params) {
+    override suspend fun doWork(): Result {
+        val repo=(applicationContext as FlowApp).repo
+        return try { for(account in repo.dao.accountList()) repo.refresh(account); Result.success() } catch(_:CancellationException) { throw CancellationException() } catch(_:Exception) { Result.retry() }
+    }
+}
+class Repository(val db: FlowDatabase,val prefs: Preferences) {
+    val dao=db.dao()
+    val api=Xtream()
+    private val catalogMutex=Mutex()
+    suspend fun login(name: String,server: String,user: String,password: String): Account {
+        require(name.isNotBlank() && user.isNotBlank() && password.isNotBlank()) { "Renseignez tous les champs." }
+        val account=Account(UUID.randomUUID().toString(),name.trim(),Xtream.server(server))
+        val credentials=Credentials(user.trim(),password)
+        api.authenticate(account,credentials)
+        prefs.saveCredentials(account.id,credentials)
+        dao.putAccount(account)
+        prefs.active(account.id)
+        return account
+    }
+    suspend fun refresh(account: Account,progress: (String)->Unit = {}) = catalogMutex.withLock {
+        val credentials=prefs.credentials(account.id)
+        api.authenticate(account,credentials)
+        val data=coroutineScope { Kind.entries.map { k -> async {
+            progress("Récupération : ${k.label}")
+            val groups=api.groups(account,credentials,k)
+            val content=api.catalog(account,credentials,k)
+            Triple(k,groups,content)
+        } }.awaitAll() }
+        db.withTransaction {
+            for((k,groups,content) in data) {
+                val prefs=dao.prefs(account.id,k.name).associateBy { it.id }
+                val rule=dao.rule(account.id,k.name) ?: GroupRule(account.id,k.name)
+                val all=groups.toMutableList()
+                val missing=content.map { it.category }.toSet()-groups.map { it.id }.toSet()
+                all+=missing.map { Group(account.id,k.name,it,"Sans groupe ($it)") }
+                dao.deleteGroups(account.id,k.name)
+                dao.putGroups(all.map { it.copy(visible=GroupFilter.visible(it.name,rule,prefs[it.id]?.shown)) })
+                dao.deleteContent(account.id,k.name)
+                content.chunked(500).forEach { dao.putContent(it) }
+            }
+            dao.clearIndex(account.id+":")
+            data.flatMap { it.third }.map { ContentSearch(key="${it.account}:${it.kind}:${it.id}",title=it.title) }.chunked(500).forEach { dao.putSearch(it) }
+            dao.putAccount(account.copy(updated=System.currentTimeMillis()))
+        }
+    }
+    suspend fun recalc(a: String,k: String) {
+        val rule=dao.rule(a,k) ?: GroupRule(a,k)
+        val pref=dao.prefs(a,k).associateBy { it.id }
+        dao.putGroups(dao.groups(a,k).map { it.copy(visible=GroupFilter.visible(it.name,rule,pref[it.id]?.shown)) })
+    }
+    suspend fun setGroup(a: String,k: String,id: String,change: (GroupPref)->GroupPref) = catalogMutex.withLock {
+        db.withTransaction { dao.putPref(change(dao.prefs(a,k).find { it.id==id } ?: GroupPref(a,k,id))); recalc(a,k) }
+    }
+    suspend fun bulk(a: String,k: String,ids: Set<String>,shown: Boolean?) = catalogMutex.withLock {
+        db.withTransaction { val current=dao.prefs(a,k).associateBy { it.id }; ids.forEach { dao.putPref((current[it] ?: GroupPref(a,k,it)).copy(shown=shown)) }; recalc(a,k) }
+    }
+    suspend fun saveRule(rule: GroupRule,resetManual: Boolean) = catalogMutex.withLock {
+        db.withTransaction { dao.putRule(rule); if(resetManual) dao.prefs(rule.account,rule.kind).forEach { dao.putPref(it.copy(shown=null)) }; recalc(rule.account,rule.kind) }
+    }
+    suspend fun reorder(a: String,k: String,ids: List<String>) = catalogMutex.withLock {
+        db.withTransaction { val prefs=dao.prefs(a,k).associateBy { it.id }; ids.forEachIndexed { index,id -> dao.putPref((prefs[id] ?: GroupPref(a,k,id)).copy(rank=index)) } }
+    }
+    suspend fun favorite(item: Content) = db.withTransaction {
+        val old=dao.watch(item.account,item.kind,item.id) ?: watchFor(item).copy(time=0)
+        dao.putWatch(old.copy(favorite=!old.favorite))
+    }
+    fun watchFor(c: Content) = Watch(c.account,c.kind,c.id,c.title,c.image,c.category,extension=c.extension)
+    suspend fun record(request: PlayRequest,position: Long,duration: Long) = db.withTransaction {
+        if(request.preview || request.catchup!=null) return@withTransaction
+        val c=request.content
+        val old=dao.watch(c.account,c.kind,c.id) ?: watchFor(c)
+        val validDuration=duration.coerceAtLeast(0)
+        val watched=validDuration>0 && position>=validDuration*0.95
+        dao.putWatch(old.copy(position=position.coerceAtLeast(0),duration=validDuration,time=System.currentTimeMillis(),episode=request.episode?.id.orEmpty(),episodeTitle=request.episode?.title.orEmpty(),watched=watched))
+        request.episode?.let { dao.putEpisode(EpisodeProgress(c.account,c.id,it.id,position.coerceAtLeast(0),validDuration,watched)) }
+    }
+    suspend fun removeAccount(a: String) = catalogMutex.withLock {
+        db.withTransaction { for(k in Kind.entries) { dao.deleteContent(a,k.name); dao.deleteGroups(a,k.name) }; dao.clearIndex("$a:"); dao.deletePrefs(a); dao.deleteRules(a); dao.deleteWatches(a); dao.clearEpisodes(a); dao.deleteAccount(a) }
+        prefs.deleteCredentials(a)
+        prefs.active(dao.accountList().firstOrNull()?.id.orEmpty())
+    }
+    suspend fun exportPreferences(a: String): String {
+        val root=JSONObject().put("format","IPTVFlow-preferences-v1")
+        val groups=JSONArray(); val rules=JSONArray()
+        for(k in Kind.entries) {
+            dao.prefs(a,k.name).forEach { groups.put(JSONObject().put("kind",it.kind).put("id",it.id).put("alias",it.alias ?: JSONObject.NULL).put("shown",it.shown ?: JSONObject.NULL).put("rank",it.rank).put("pinned",it.pinned)) }
+            dao.rule(a,k.name)?.let { rules.put(JSONObject().put("kind",it.kind).put("include",it.include).put("exclude",it.exclude).put("onlyMatches",it.onlyMatches)) }
+        }
+        val s=prefs.settings.first()
+        return root.put("groups",groups).put("rules",rules).put("settings",JSONObject().put("dark",s.dark).put("autoplay",s.autoplay).put("buffer",s.buffer).put("refresh",s.refreshHours).put("language",s.language)).toString(2)
+    }
+    suspend fun importPreferences(a: String,text: String) = catalogMutex.withLock {
+        require(text.length<=2_000_000) { "Fichier trop volumineux." }
+        val root=JSONObject(text)
+        require(root.optString("format")=="IPTVFlow-preferences-v1") { "Sauvegarde IPTV Flow non reconnue." }
+        db.withTransaction {
+            val groups=root.getJSONArray("groups")
+            for(i in 0 until groups.length()) { val o=groups.getJSONObject(i); require(o.getString("kind") in Kind.entries.map { it.name }); dao.putPref(GroupPref(a,o.getString("kind"),o.getString("id"),if(o.isNull("alias")) null else o.getString("alias"),if(o.isNull("shown")) null else o.getBoolean("shown"),o.optInt("rank"),o.optBoolean("pinned"))) }
+            val rules=root.getJSONArray("rules")
+            for(i in 0 until rules.length()) { val o=rules.getJSONObject(i); require(o.getString("kind") in Kind.entries.map { it.name }); dao.putRule(GroupRule(a,o.getString("kind"),o.optString("include"),o.optString("exclude"),o.optBoolean("onlyMatches"))) }
+            for(k in Kind.entries) recalc(a,k.name)
+        }
+        root.optJSONObject("settings")?.let { s -> prefs.bool("dark",s.optBoolean("dark",true)); prefs.bool("autoplay",s.optBoolean("autoplay",true)); prefs.number("buffer",s.optInt("buffer",15).coerceIn(5,60)); prefs.number("refresh",s.optInt("refresh",24).let { if(it in listOf(0,6,12,24,48)) it else 24 }); prefs.language(s.optString("language","fr").let { if(it in listOf("fr","en")) it else "fr" }) }
+    }
+}

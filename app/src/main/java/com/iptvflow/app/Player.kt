@@ -1,0 +1,141 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.iptvflow.app
+
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.*
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.*
+import kotlin.math.abs
+
+@Composable fun FlowPlayer(vm: FlowViewModel,request: PlayRequest,url: String,modifier: Modifier=Modifier,inPip: Boolean=false) {
+    val context=LocalContext.current
+    val activity=context as MainActivity
+    val settings by vm.settings.collectAsState()
+    val scope=rememberCoroutineScope()
+    var message by remember(url) { mutableStateOf("") }
+    var retryCount by remember(url) { mutableIntStateOf(0) }
+    var retryJob by remember { mutableStateOf<Job?>(null) }
+    var resolution by remember(url) { mutableStateOf("") }
+    var locked by remember { mutableStateOf(false) }
+    var aspect by remember { mutableIntStateOf(0) }
+    var controls by remember { mutableStateOf(true) }
+    var intendedPlay by remember(url) { mutableStateOf(true) }
+    val player=remember(url) {
+        val http=DefaultHttpDataSource.Factory().setUserAgent("IPTVFlow/1.0 Android").setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false)
+        ExoPlayer.Builder(context).setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context,http)))
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(settings.buffer*1000,(settings.buffer*3000).coerceAtLeast(30_000),1500,3000).build())
+            .build().apply { setAudioAttributes(AudioAttributes.DEFAULT,true); setHandleAudioBecomingNoisy(true); setMediaItem(MediaItem.fromUri(url)); if(request.resume>0) seekTo(request.resume); playWhenReady=true; prepare() }
+    }
+    // Keep disposal/progress callbacks bound to their own stream when zapping.
+    val currentRequest by key(player) { rememberUpdatedState(request) }
+    val view=remember(player) { object: PlayerView(context) {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            val r=currentRequest
+            // Handle channel keys before PlayerView consumes D-pad to reveal controls.
+            if(event.action==KeyEvent.ACTION_DOWN && !isControllerFullyVisible && r.content.kind=="TV" && !r.preview) when(event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_CHANNEL_UP -> { vm.zap(1); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_CHANNEL_DOWN -> { vm.zap(-1); return true }
+            }
+            return super.dispatchKeyEvent(event)
+        }
+    }.apply { this.player=player; setShowSubtitleButton(true); setShowNextButton(false); setShowPreviousButton(false); setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { controls=it==android.view.View.VISIBLE }); controllerAutoShow=true; controllerShowTimeoutMs=4000; keepScreenOn=true } }
+    LaunchedEffect(view,request.preview) { controls=view.isControllerFullyVisible; if(activity.isTv && !request.preview) { view.requestFocus(); view.showController() } }
+    DisposableEffect(player) {
+        val listener=object: Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) { resolution="${videoSize.width} × ${videoSize.height}" }
+            override fun onPlaybackStateChanged(state: Int) {
+                if(state==Player.STATE_READY) { message=""; retryCount=0 }
+                if(state==Player.STATE_ENDED && settings.autoplay && currentRequest.episode!=null) vm.nextEpisode()
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                val retryable=error.errorCode in 2000..2009 || error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+                message=when {
+                    error.errorCode in 4000..4999 -> "Format ou codec non pris en charge par cet appareil. Essayez un lecteur externe."
+                    error.errorCode==PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Flux refusé ou indisponible auprès du fournisseur."
+                    else -> "Lecture interrompue. Vérifiez votre connexion."
+                }
+                if(retryable && retryCount<5) { retryCount++; retryJob?.cancel(); retryJob=scope.launch { delay((1000L shl retryCount.coerceAtMost(4))); message="Reconnexion $retryCount/5…"; if(currentRequest.content.kind=="TV") player.seekToDefaultPosition(); player.prepare(); player.playWhenReady=intendedPlay } }
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            retryJob?.cancel()
+            val pos=player.currentPosition; val dur=player.duration
+            vm.task { vm.repo.record(currentRequest,pos,dur) }
+            view.player=null; player.removeListener(listener); player.release()
+        }
+    }
+    val owner=LocalLifecycleOwner.current
+    DisposableEffect(owner,player) {
+        val observer=LifecycleEventObserver { _,event ->
+            when(event) {
+                Lifecycle.Event.ON_STOP -> if(!activity.isInPictureInPictureMode) { intendedPlay=player.playWhenReady; player.pause(); vm.task { vm.repo.record(currentRequest,player.currentPosition,player.duration) } }
+                Lifecycle.Event.ON_START -> if(intendedPlay) player.play()
+                else -> {}
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { owner.lifecycle.removeObserver(observer); activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    LaunchedEffect(player,request.preview) { player.volume=if(request.preview) 0f else 1f; while(true) { delay(5000); vm.repo.record(currentRequest,player.currentPosition,player.duration) } }
+    Box(modifier.background(Color.Black)) {
+        key(player) { AndroidView(factory={ view },modifier=Modifier.fillMaxSize(),update={ v ->
+            v.useController=!request.preview && !locked && !inPip
+            v.resizeMode=if(aspect==3) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            if(aspect==1 || aspect==2) { val ratio=if(aspect==1) 16f/9 else 4f/3; v.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)?.setAspectRatio(ratio) }
+        }) }
+        if(!activity.isTv && !locked && !request.preview && !inPip) Box(Modifier.fillMaxSize().padding(top=72.dp,bottom=100.dp).pointerInput(player) { detectTapGestures(onTap={ view.showController() }) }.pointerInput(player) {
+            var left=true; var accum=0f
+            detectVerticalDragGestures(onDragStart={ left=it.x<size.width/2; accum=0f },onVerticalDrag={ change,delta ->
+                change.consume(); accum+=delta
+                if(left) { val lp=activity.window.attributes; val base=lp.screenBrightness.takeIf { it>=0 } ?: 0.5f; lp.screenBrightness=(base-delta/size.height).coerceIn(0.02f,1f); activity.window.attributes=lp }
+                else if(abs(accum)>size.height/15) { val audio=context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager; audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,if(accum<0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI); accum=0f }
+            })
+        })
+        if(!request.preview && !inPip && (controls || locked || message.isNotEmpty())) Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha=0.65f)).padding(10.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FlowButton("Retour",onClick={ vm.closePlayer() })
+                Text(request.episode?.title ?: request.content.title,modifier=Modifier.weight(1f).padding(8.dp),color=Color.White,maxLines=1)
+                if(!activity.isTv) FlowButton(if(locked) "Déverrouiller" else "Verrouiller",onClick={ locked=!locked })
+            }
+            if(!locked) Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                FlowButton(listOf("Original","16:9","4:3","Zoom")[aspect],onClick={ aspect=(aspect+1)%4 })
+                FlowButton("Externe",onClick={ vm.task {
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url),"video/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); player.pause() }
+                    catch(_:android.content.ActivityNotFoundException) { vm.error.value="Installez un lecteur vidéo compatible, par exemple VLC." }
+                } })
+                if(!activity.isTv) FlowButton("Fenêtre",onClick={ activity.pip() })
+                if(request.content.kind=="TV") { FlowButton("Chaîne −",onClick={ vm.zap(-1) }); FlowButton("Chaîne +",onClick={ vm.zap(1) }) }
+                Text(resolution,color=Color.White,modifier=Modifier.padding(8.dp))
+            }
+            if(message.isNotEmpty()) { Text(tr(message),color=Color.White); FlowButton("Réessayer",onClick={ retryCount=0; player.prepare(); player.playWhenReady=true }) }
+        }
+        if(request.preview) FlowButton("Plein écran",onClick={ vm.fullscreen() },modifier=Modifier.padding(8.dp))
+    }
+}

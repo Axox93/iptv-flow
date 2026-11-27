@@ -1,0 +1,81 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.iptvflow.app
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+
+class PlaybackTest {
+    @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+    private fun find(view: View): PlayerView? {
+        if(view is PlayerView) return view
+        if(view is ViewGroup) for(i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
+        return null
+    }
+    @Test fun nativePlayerDecodesMp4SeeksAndReachesEnd() {
+        val file=java.io.File(rule.activity.cacheDir,"test-only-sample.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("sample.mp4").use { source -> file.outputStream().use { source.copyTo(it) } }
+        val item=Content("playback-test","FILM","fixture","fixture","Test de lecture")
+        val source=mutableStateOf(file.toURI().toString())
+        // Preview avoids persisting a fictional test item in the app database.
+        rule.runOnUiThread { rule.activity.setContent { FlowPlayer(rule.activity.vm,PlayRequest(item,preview=true),source.value,Modifier.fillMaxSize()) } }
+        var player: Player?=null
+        var decoded=false
+        rule.waitUntil(30000) {
+            rule.runOnUiThread { player=find(rule.activity.window.decorView)?.player; player?.let { decoded=it.videoSize.width>0 && it.currentPosition>0 } }
+            decoded
+        }
+        var duration=0L
+        rule.runOnUiThread { duration=player!!.duration; assertTrue(duration>0); player!!.pause(); player!!.seekTo(duration/2); player!!.play() }
+        var ended=false
+        rule.waitUntil(30000) { rule.runOnUiThread { ended=player!!.playbackState==Player.STATE_ENDED }; ended }
+        assertTrue(decoded); assertTrue(ended)
+        val previous=player
+        val nextFile=java.io.File(rule.activity.cacheDir,"test-only-next.mp4")
+        file.copyTo(nextFile,overwrite=true)
+        rule.runOnUiThread { source.value=nextFile.toURI().toString() }
+        var switched=false
+        rule.waitUntil(30000) { rule.runOnUiThread { val next=find(rule.activity.window.decorView)?.player; switched=next!=null && next!==previous && next.videoSize.width>0 && next.currentPosition>0 }; switched }
+        assertTrue(switched)
+        rule.runOnUiThread { rule.activity.setContent {} }
+        rule.waitForIdle()
+        file.delete()
+        nextFile.delete()
+    }
+    @Test fun dpadChangesFullscreenLiveChannel() {
+        ProviderFixture().use { provider ->
+            val vm=rule.activity.vm
+            val a=runBlocking { vm.repo.login("Test lecteur TV",provider.url,"test_user","test_secret_827").also { vm.repo.refresh(it) } }
+            try {
+                rule.waitUntil(10000) { vm.account.value?.id==a.id }
+                rule.waitForIdle()
+                val channel=runBlocking { vm.repo.dao.content(a.id,"TV","1")!! }
+                val file=java.io.File(rule.activity.cacheDir,"test-only-channel.mp4")
+                InstrumentationRegistry.getInstrumentation().context.assets.open("sample.mp4").use { source -> file.outputStream().use { source.copyTo(it) } }
+                rule.runOnUiThread { vm.playbackUrl.value=file.toURI().toString(); vm.playback.value=PlayRequest(channel) }
+                var view: PlayerView?=null
+                rule.waitUntil(10000) { rule.runOnUiThread { view=find(rule.activity.window.decorView) }; view!=null }
+                rule.runOnUiThread { view!!.player!!.repeatMode=Player.REPEAT_MODE_ONE; view!!.player!!.seekTo(0); view!!.player!!.play(); view!!.hideController() }
+                var hidden=false
+                rule.waitUntil(10000) { rule.runOnUiThread { hidden=view!!.findViewById<View>(androidx.media3.ui.R.id.exo_controller).visibility!=View.VISIBLE }; hidden }
+                rule.runOnUiThread { assertTrue(view!!.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_UP))) }
+                try { rule.waitUntil(10000) { vm.playback.value?.content?.id=="3" } }
+                catch(e: Throwable) { throw AssertionError("Zapping: selected=${vm.selected.value?.id}, playing=${vm.playback.value?.content?.id}, error=${vm.error.value}, channels=${runBlocking { vm.repo.dao.channels(a.id,"1").map { it.id } }}",e) }
+                rule.runOnUiThread { vm.closePlayer() }
+                rule.waitForIdle()
+                file.delete()
+            } finally { runBlocking { vm.repo.removeAccount(a.id) } }
+        }
+    }
+}

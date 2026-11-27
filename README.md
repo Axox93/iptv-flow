@@ -1,0 +1,139 @@
+# IPTV Flow
+
+[![Android APK](https://github.com/Msoumaya2019/iptv-flow/actions/workflows/android.yml/badge.svg)](https://github.com/Msoumaya2019/iptv-flow/actions/workflows/android.yml)
+
+<img src="docs/icon.svg" width="96" alt="Icône IPTV Flow" />
+
+Application Android native indépendante, en Kotlin et Jetpack Compose, pour Android TV / Google TV et tablettes. Un seul APK, Android 8.0 (API 26) minimum. Interface française par défaut, thème sombre, choix d’un thème clair et des libellés principaux en anglais.
+
+**Aucun abonnement, chaîne, film, affiche ou flux de démonstration n’est intégré à l’application.** Les données sont exclusivement celles du fournisseur Xtream configuré par l’utilisateur. La référence graphique guide les couleurs, les grandes cartes et la navigation ; ses films et logos de chaînes ne sont pas embarqués.
+
+**État : version initiale fonctionnelle, à qualifier sur fournisseur et matériel réels.** Les fonctions développées, vérifiées et restant à compléter sont distinguées dans [État du projet](ETAT_DU_PROJET.md).
+
+## Compiler sur GitHub
+
+Dans l'onglet **Actions**, ouvrir **Android APK**, puis lancer **Run workflow** sur `main` si nécessaire. Chaque push sur `main` déclenche également la compilation.
+
+Le workflow utilise Java 21 et le SDK Android 36, exécute les tests unitaires et Lint, puis génère un APK universel. Après réussite, télécharger l'artefact **IPTV-Flow-APK** : il contient `IPTV-Flow-development.apk` et son empreinte SHA-256. Les rapports sont disponibles dans **IPTV-Flow-rapports**.
+
+L'APK GitHub est signé pour le développement. Le certificat du runner peut être différent de celui d'une installation existante : voir [les précisions sur la signature](ETAT_DU_PROJET.md#compilation-github). Aucun abonnement ni secret de connexion n'est nécessaire à la compilation. Les tests sur émulateur Android restent une commande séparée, décrite plus bas.
+
+## Compiler
+
+Prérequis : Android Studio, JDK 17 ou 21, Android SDK Platform 36, accès Internet pour les dépendances Gradle. Le wrapper Gradle 8.14.3 est inclus.
+
+1. Ouvrir ce répertoire dans Android Studio.
+2. Installer le SDK demandé et synchroniser Gradle.
+3. Configurer `ANDROID_HOME`, ou créer `local.properties` avec `sdk.dir=C:/chemin/Android/Sdk`.
+4. Depuis ce répertoire :
+
+```powershell
+.\gradlew.bat :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
+```
+
+Sur macOS/Linux : `chmod +x gradlew`, puis `./gradlew` à la place de `.\gradlew.bat`.
+
+APK : `app/build/outputs/apk/release/app-release.apk`.
+
+Le profil release livré utilise la **signature de développement locale** pour permettre une installation directe. Il n’est pas débogable. Pour une publication ou des mises à jour publiques, remplacer `signingConfig` dans `app/build.gradle.kts` par votre clé privée de production, conservée hors du dépôt. Conserver la même clé pour les futures mises à jour. Aucune clé privée n’est incluse dans les sources.
+
+## Installer
+
+Copier l’APK sur la tablette ou le téléviseur et autoriser l’installation depuis l’application qui ouvre le fichier, ou utiliser le SDK Android :
+
+```powershell
+adb devices
+adb install -r IPTV-Flow.apk
+```
+
+L’identifiant du paquet est `com.iptvflow.app`. L’application possède les entrées de lancement Android et Leanback, une icône vectorielle et une bannière TV. Elle ne modifie aucune autre application.
+
+## Première connexion
+
+Saisir le nom local de l’abonnement, l’adresse du serveur (HTTP ou HTTPS, avec son port éventuel), l’identifiant et le mot de passe Xtream. Exemple de **format d’adresse uniquement** : `https://votre-serveur:8443`. Ne pas coller un lien M3U contenant des identifiants. Un éventuel chemin de base du serveur est conservé.
+
+L’application vérifie `player_api.php`, le champ `auth` et l’état de l’abonnement, puis récupère les catégories et catalogues TV, VOD et séries. Le catalogue reste consultable après redémarrage sans téléchargement systématique. Si une actualisation échoue, le catalogue précédent reste intact. Les erreurs d’une API incompatible ou d’un abonnement expiré sont affichées.
+
+Ajouter, activer ou supprimer un abonnement dans les réglages. Les personnalisations, favoris et historiques sont isolés par abonnement. Une suppression d’abonnement efface ses données locales, jamais celles du serveur.
+
+## Personnaliser les groupes
+
+Dans TV, Films ou Séries, ouvrir **Gérer mes groupes**.
+
+- Afficher / masquer individuellement, rechercher, sélectionner plusieurs groupes et appliquer une action à la sélection.
+- Tout afficher, tout masquer, restaurer la visibilité définie par les règles.
+- Dans Options : renommer localement, épingler, monter, descendre et restaurer le nom du fournisseur.
+- Dans Filtres automatiques : saisir `FR, FRENCH, VOSTFR, MULTI`, activer « Conserver uniquement les groupes correspondants », et exclure par exemple `ADULT, XXX`.
+
+Les mots-clés sont des **sous-chaînes**, séparées par virgules, points-virgules ou retours à la ligne, sans distinction de casse ou d’accents. Une exclusion est prioritaire sur une correspondance incluse. Sans mot-clé inclus, l’option « uniquement » ne masque pas tout le catalogue.
+
+Une action manuelle de visibilité est prioritaire sur les règles. **Appliquer les filtres** remet les exceptions manuelles à zéro pour cette catégorie ; les noms, positions et épingles restent conservés. **Restaurer les règles** annule également les exceptions et recalcule la visibilité. Les nouveaux groupes utilisent automatiquement les règles existantes. Les préférences restent présentes même lorsqu’un groupe disparaît temporairement du catalogue.
+
+Les groupes masqués sont exclus des listes principales, de la recherche globale, des favoris et des historiques présentés. Les réglages de chaque catégorie sont indépendants. Rien n’est modifié ou supprimé chez le fournisseur.
+
+## Navigation et lecture
+
+Sur TV, les boutons utilisent Compose for TV ; les cartes possèdent un focus lumineux et un léger agrandissement. Utiliser les directions, OK et Retour. Un appui long sur une carte de contenu ouvre ses options. Les positions de défilement des écrans sont sauvegardées et le focus du film sélectionné est restauré au retour de sa fiche.
+
+En plein écran TV, lorsque les commandes du lecteur sont masquées, Haut/Bas ou les touches Chaîne +/− changent de chaîne dans le groupe courant. OK affiche les commandes natives Media3. Les boutons « Chaîne − » et « Chaîne + » restent également disponibles dans la barre du lecteur.
+
+Sur tablette, les listes et grilles sont tactiles, les groupes passent en rangée compacte sur les fenêtres étroites. Les grandes fenêtres utilisent une navigation latérale. Le lecteur propose le plein écran et le Picture-in-Picture si le système l’autorise. Glisser verticalement sur la moitié gauche règle la luminosité ; sur la moitié droite, le volume. Le bouton Verrouiller désactive les commandes et gestes ; Déverrouiller reste accessible.
+
+Le lecteur Media3 prend en charge les médias HLS et les conteneurs courants MPEG-TS, MP4 et MKV **dans la limite des codecs disponibles sur l’appareil**. Il propose les commandes natives de transport, le choix des pistes audio / sous-titres disponibles, un format original / 16:9 / 4:3 / zoom, un tampon réglable et la résolution reçue. Les coupures réseau déclenchent jusqu’à cinq nouvelles tentatives avec délai croissant. Un bouton Réessayer reste disponible après échec.
+
+La progression est sauvegardée toutes les cinq secondes, à la fermeture du lecteur et à sa mise en arrière-plan. Les épisodes terminés à 95 % sont marqués comme vus. Le passage au suivant respecte l’option des réglages. L’aperçu TV est muet et n’ajoute pas d’entrée d’historique. Un lecteur externe installé peut être ouvert via le bouton Externe ; il reçoit alors l’URL du flux et ses identifiants, nécessaires à la lecture. Sa progression ne peut pas être récupérée par IPTV Flow.
+
+## Données du fournisseur
+
+Les fiches détaillées, affiches, images de fond, notes, synopsis, saisons, épisodes, pistes audio, sous-titres, bandes-annonces, EPG et rattrapage dépendent de ce que renvoie le fournisseur. Une information absente est omise ou signalée ; aucune donnée fictive ne la remplace.
+
+L’EPG utilise `get_short_epg` pour l’aperçu et `get_simple_data_table` pour le guide. Les titres encodés en Base64 sont décodés. Le rattrapage utilise l’URL Xtream `timeshift`, uniquement lorsque le fournisseur annonce l’archivage du programme et sa disponibilité dans la fenêtre de rétention. Certains fournisseurs personnalisent ces routes ; leur compatibilité doit être vérifiée sur un abonnement réel.
+
+La recherche globale utilise un index local SQLite FTS4 et un repli sur une recherche littérale pour les sous-chaînes. La navigation catalogue utilise Room Paging, des pages de 60 éléments et des composants Lazy. Les images sont chargées progressivement par Coil. Les réponses de catalogue sont parcourues par un lecteur JSON ; les insertions sont groupées dans une transaction atomique.
+
+L’actualisation automatique utilise WorkManager, avec réseau disponible, selon une fréquence désactivée / 6 / 12 / 24 / 48 heures. Android peut différer son exécution. Les catalogues Xtream ne proposent pas tous de synchronisation différentielle : une actualisation explicite relit les listes, mais une ouverture ordinaire utilise le cache local.
+
+## Sécurité et sauvegarde
+
+- Identifiants chiffrés en AES-GCM avec une clé Android Keystore ; chiffrement conservé dans DataStore.
+- Mot de passe absent de Room et des sauvegardes de préférences.
+- Aucune journalisation de requêtes ou d’identifiants ; journalisation interne Media3 désactivée.
+- Sauvegarde Android automatique désactivée pour éviter l’export des données d’authentification.
+- HTTP accepté pour les fournisseurs qui l’imposent ; l’écran de connexion le signale. Préférer HTTPS : Keystore protège le stockage local, pas les échanges HTTP.
+- Code parental de 4 à 8 chiffres, dérivé avec PBKDF2-HMAC-SHA256 et sel aléatoire ; temporisation après cinq erreurs. Les contenus identifiés par ADULT, XXX, PORN ou EROTIC dans leur nom ou leur groupe sont protégés, ainsi que les réglages. Ce classement dépend des noms fournis et n’est pas une classification éditoriale.
+
+Sauvegarder / restaurer les préférences via le sélecteur Android de fichiers. Le fichier JSON contient les personnalisations de groupes de l’abonnement actif et les réglages généraux. Il exclut les identifiants, le PIN, le catalogue et l’historique. Restaurer sur l’abonnement correspondant, les groupes étant identifiés par leurs identifiants fournisseur. Certains téléviseurs nécessitent l’installation d’un gestionnaire de documents.
+
+## Architecture
+
+```text
+app/src/main/java/com/iptvflow/app/
+  MainActivity.kt       Détection TV, activité et Picture-in-Picture
+  FlowViewModel.kt      MVVM, navigation et orchestration des actions
+  Ui.kt / Screens.kt    Interface adaptative Compose et Compose for TV
+  Player.kt             Media3, cycle de vie, pistes, gestes et reconnexion
+  Models.kt             Entités et moteur de filtrage des groupes
+  Database.kt           Room, Paging, FTS4 et historique
+  Repository.kt         Synchronisation transactionnelle et WorkManager
+  Xtream.kt             API réseau Xtream, EPG et construction des flux
+  Preferences.kt        DataStore, Keystore et code parental
+  Language.kt           Libellés français / principaux libellés anglais
+  FlowIcons.kt          Petit jeu d’icônes vectorielles natives
+```
+
+## Vérifications
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
+
+Les tests unitaires couvrent les filtres, exclusions, exceptions, accents, indépendance des catégories, protection parentale, caractères spéciaux de recherche et validation des adresses.
+
+Après compilation, `powershell -File tools/check-sql.ps1` exécute aussi un contrôle SQLite sur le schéma et les requêtes effectivement générés par Room, sans émulateur. Il vérifie les déclencheurs FTS, l’exclusion des groupes masqués, le renommage, l’ordre et la requête de pagination. Il utilise le pilote SQLite JDBC déjà téléchargé par le compilateur Room.
+
+Les tests instrumentés utilisent un serveur Xtream local **défini exclusivement dans `src/androidTest`**, exclu de l’APK distribué. Ils vérifient la connexion, les transactions Room, les nouveaux groupes, la conservation des préférences, l’exclusion des groupes masqués de la recherche, le chiffrement, la sauvegarde/restauration, les fiches, l’EPG et la progression. Les tests Compose couvrent le parcours tactile et les actions directionnelles avec les composants TV. Ils nécessitent un appareil ou un émulateur opérationnel.
+
+Consulter `VALIDATION.md` pour les résultats effectivement obtenus sur la machine de construction et les validations restant à effectuer. Un test écrit n’est pas présenté comme un test exécuté. Aucun accès à un fournisseur réel n’a été fourni avec le cahier des charges.
+
+Documentation de référence : [Compose for TV](https://developer.android.com/training/tv/playback/compose), [Media3 ExoPlayer](https://developer.android.com/media/media3/exoplayer), [Room](https://developer.android.com/training/data-storage/room), [WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager).
