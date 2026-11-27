@@ -22,6 +22,7 @@ import javax.crypto.spec.PBEKeySpec
 val Context.flowStore by preferencesDataStore("flow_private")
 data class Settings(val active: String="", val dark: Boolean=true, val autoplay: Boolean=true, val buffer: Int=15, val refreshHours: Int=24, val parental: Boolean=false, val language: String="fr")
 class Preferences(private val context: Context) {
+    val downloads=context.flowStore.data.map(::offlineOptions)
     val settings = context.flowStore.data.map { p -> Settings(p[stringPreferencesKey("active")] ?: "",p[booleanPreferencesKey("dark")] ?: true,p[booleanPreferencesKey("autoplay")] ?: true,p[intPreferencesKey("buffer")] ?: 15,p[intPreferencesKey("refresh")] ?: 24,p[stringPreferencesKey("pin")] != null,p[stringPreferencesKey("language")] ?: "fr") }
     suspend fun active(id: String) { context.flowStore.edit { it[stringPreferencesKey("active")] = id } }
     suspend fun bool(key: String,value: Boolean) { context.flowStore.edit { it[booleanPreferencesKey(key)] = value } }

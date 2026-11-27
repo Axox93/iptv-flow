@@ -100,6 +100,8 @@ import java.util.*
     val d=detail ?: Detail()
     val watch=watches.find { it.kind==item.kind && it.id==item.id }
     var season by rememberSaveable(item.id) { mutableIntStateOf(-1) }
+    var downloadSelection by remember(item.id) { mutableStateOf(emptySet<String>()) }
+    val downloadBusy by vm.downloadBusy.collectAsStateWithLifecycle()
     val context=LocalContext.current
     LazyColumn(verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {
@@ -119,6 +121,7 @@ import java.util.*
         item {
             LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(item.kind=="FILM") item { FlowButton("Regarder",{ vm.play(item) },accent=true) }
+                if(item.kind=="FILM") item { FlowButton("Télécharger",{ vm.prepareDownload(item) },enabled=!downloadBusy) }
                 if(watch!=null && watch.position>0 && !watch.watched) item { FlowButton("Reprendre la lecture",{ vm.play(item,resume=true) },accent=true) }
                 item { FlowButton(if(watch?.favorite==true) "Retirer des favoris" else "Ajouter aux favoris",{ vm.toggleFavorite(item) }) }
                 if(d.trailer.isNotBlank()) item { FlowButton("Bande-annonce",{ vm.task {
@@ -132,14 +135,24 @@ import java.util.*
             val seasons=d.episodes.map { it.season }.distinct().sorted()
             val active=season.takeIf { it in seasons } ?: seasons.firstOrNull() ?: 1
             item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(seasons) { s -> FlowButton(tr("Saison")+" $s",{ season=s },accent=active==s) } } }
+            item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                item { FlowButton("Télécharger la saison",{ vm.prepareDownload(item,episodes=d.episodes.filter { it.season==active }) },enabled=!downloadBusy && d.episodes.any { it.season==active }) }
+                item { FlowButton("Sélectionner la saison",{ downloadSelection=downloadSelection+d.episodes.filter { it.season==active }.map { it.id } }) }
+                if(downloadSelection.isNotEmpty()) {
+                    item { FlowButton("Télécharger la sélection (${downloadSelection.size})",{ vm.prepareDownload(item,episodes=d.episodes.filter { it.id in downloadSelection }); downloadSelection=emptySet() },enabled=!downloadBusy) }
+                    item { FlowButton("Désélectionner",{ downloadSelection=emptySet() }) }
+                }
+            } }
             if(!busy && d.episodes.isEmpty()) item { EmptyState("Aucun épisode disponible") }
             items(d.episodes.filter { it.season==active },key={ it.id }) { e ->
                 val p=progress.find { it.episode==e.id }
                 FocusCard(Modifier.fillMaxWidth(),Panel,{ vm.play(item,e,resume=p?.position?.let { it>0 }==true) }) {
                     Row(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                        FlowButton(if(e.id in downloadSelection) "✓" else "□",{ downloadSelection=if(e.id in downloadSelection) downloadSelection-e.id else downloadSelection+e.id },Modifier.semanticsLabel("Sélectionner ${e.title}"))
                         if(e.image.isNotEmpty()) AsyncImage(e.image,null,Modifier.width(100.dp).height(60.dp).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop)
                         Column(Modifier.weight(1f)) { Text("${e.number}. ${e.title}",fontWeight=FontWeight.Bold,color=Color.White); Text(e.duration,fontSize=12.sp,color=Color.LightGray); if(e.plot.isNotBlank()) Text(e.plot,maxLines=2,fontSize=12.sp,color=Color.LightGray); if(p!=null && p.duration>0) LinearProgressIndicator(progress={ (p.position.toFloat()/p.duration).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth()) }
                         if(p?.watched==true) Icon(FlowIcons.Check,tr("Regardé"),tint=Electric)
+                        FlowIcon(FlowIcons.Download,"Télécharger ${e.title}") { if(!downloadBusy) vm.prepareDownload(item,e) }
                     }
                 }
             }
@@ -243,6 +256,7 @@ import java.util.*
         item { FlowButton("Ajouter un abonnement",{ vm.navigate("login") }) }
         item { Text(tr("Groupes"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Kind.entries.forEach { k -> FlowButton(k.label,{ vm.kind.value=k; vm.navigate("groups") }) } } }
         item { Text(tr("Lecteur vidéo"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); Toggle("Épisode suivant automatique",settings.autoplay,{ vm.task { vm.prefs.bool("autoplay",it) } }) }
+        item { FlowButton("Paramètres des téléchargements",{ vm.navigate("download_settings") }) }
         item { Text(tr("Tampon de lecture (secondes)")); LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf(5,15,30,60)) { n -> FlowButton("$n",{ vm.task { vm.prefs.number("buffer",n) } },accent=settings.buffer==n) } } }
         item { Text(tr("Catalogue"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); FlowButton("Actualiser maintenant",{ vm.refresh() }) }
         item { Text(tr("Actualisation automatique")); LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf(0,6,12,24,48)) { h -> FlowButton(if(h==0) "Désactivée" else "$h h",{ vm.task { vm.prefs.number("refresh",h) } },accent=settings.refreshHours==h) } } }

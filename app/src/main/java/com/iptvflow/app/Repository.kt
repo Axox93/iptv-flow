@@ -18,6 +18,7 @@ class FlowApp: Application() {
     val database by lazy { Room.databaseBuilder(this,FlowDatabase::class.java,"iptv_flow.db").build() }
     val prefs by lazy { Preferences(this) }
     val repo by lazy { Repository(database,prefs) }
+    val offline by lazy { OfflineStore(this,prefs) }
     override fun onCreate() { super.onCreate(); androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF) }
     fun schedule(hours: Int) {
         val manager=WorkManager.getInstance(this)
@@ -115,6 +116,8 @@ class Repository(val db: FlowDatabase,val prefs: Preferences) {
             dao.rule(a,k.name)?.let { rules.put(JSONObject().put("kind",it.kind).put("include",it.include).put("exclude",it.exclude).put("onlyMatches",it.onlyMatches)) }
         }
         val s=prefs.settings.first()
+        val downloads=prefs.downloads.first()
+        root.put("downloads",JSONObject().put("wifi",downloads.wifi).put("quality",downloads.quality).put("parallel",downloads.parallel).put("delete",downloads.autoDelete).put("next",downloads.autoNext))
         return root.put("groups",groups).put("rules",rules).put("settings",JSONObject().put("dark",s.dark).put("autoplay",s.autoplay).put("buffer",s.buffer).put("refresh",s.refreshHours).put("language",s.language)).toString(2)
     }
     suspend fun importPreferences(a: String,text: String) = catalogMutex.withLock {
@@ -129,5 +132,6 @@ class Repository(val db: FlowDatabase,val prefs: Preferences) {
             for(k in Kind.entries) recalc(a,k.name)
         }
         root.optJSONObject("settings")?.let { s -> prefs.bool("dark",s.optBoolean("dark",true)); prefs.bool("autoplay",s.optBoolean("autoplay",true)); prefs.number("buffer",s.optInt("buffer",15).coerceIn(5,60)); prefs.number("refresh",s.optInt("refresh",24).let { if(it in listOf(0,6,12,24,48)) it else 24 }); prefs.language(s.optString("language","fr").let { if(it in listOf("fr","en")) it else "fr" }) }
+        root.optJSONObject("downloads")?.let { s -> prefs.bool("dl_wifi",s.optBoolean("wifi",true)); prefs.number("dl_quality",s.optInt("quality",1080).let { if(it in listOf(0,480,720,1080,2160)) it else 1080 }); prefs.number("dl_parallel",s.optInt("parallel",2).coerceIn(1,4)); prefs.bool("dl_delete",s.optBoolean("delete")); prefs.bool("dl_next",s.optBoolean("next")) }
     }
 }

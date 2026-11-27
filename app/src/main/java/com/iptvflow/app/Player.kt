@@ -52,17 +52,17 @@ import kotlin.math.abs
     var audioNotice by remember(url) { mutableStateOf("") }
     var hasAudioTracks by remember(url) { mutableStateOf(false) }
     val audioTitle=tr("Pistes audio")
-    val player=remember(url) {
+    val player=remember(url,request.offlineId) {
         val http=DefaultHttpDataSource.Factory().setUserAgent("IPTVFlow/1.0 Android").setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false)
         ExoPlayer.Builder(context).setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context,http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(if(request.offlineId.isNotBlank()) vm.offline.offlineFactory() else DefaultDataSource.Factory(context,http)))
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(settings.buffer*1000,(settings.buffer*3000).coerceAtLeast(30_000),1500,3000).build())
             .build().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true)
                 setHandleAudioBecomingNoisy(true)
                 trackSelectionParameters=trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).build()
                 volume=if(muted) 0f else 1f
-                setMediaItem(MediaItem.fromUri(url)); if(request.resume>0) seekTo(request.resume); playWhenReady=true; prepare()
+                setMediaItem(request.downloadedMedia ?: MediaItem.fromUri(url)); if(request.resume>0) seekTo(request.resume); playWhenReady=true; prepare()
             }
     }
     // Keep disposal/progress callbacks bound to their own stream when zapping.
@@ -149,12 +149,13 @@ import kotlin.math.abs
             override fun onPlayerError(error: PlaybackException) {
                 val retryable=error.errorCode in 2000..2009 || error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
                 message=when {
+                    currentRequest.offlineId.isNotBlank() -> "Lecture hors connexion impossible. Vérifiez que le téléchargement est complet et que son support est connecté."
                     error.errorCode in 4000..4999 -> "Format ou codec non pris en charge par cet appareil. Essayez un lecteur externe."
                     error.errorCode in 5000..5999 -> "Sortie audio indisponible. Essayez une autre piste audio ou un lecteur externe."
                     error.errorCode==PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Flux refusé ou indisponible auprès du fournisseur."
                     else -> "Lecture interrompue. Vérifiez votre connexion."
                 }
-                if(retryable && retryCount<5) { retryCount++; retryJob?.cancel(); retryJob=scope.launch { delay((1000L shl retryCount.coerceAtMost(4))); message="Reconnexion $retryCount/5…"; if(currentRequest.content.kind=="TV") player.seekToDefaultPosition(); player.prepare(); player.playWhenReady=intendedPlay } }
+                if(retryable && currentRequest.offlineId.isBlank() && retryCount<5) { retryCount++; retryJob?.cancel(); retryJob=scope.launch { delay((1000L shl retryCount.coerceAtMost(4))); message="Reconnexion $retryCount/5…"; if(currentRequest.content.kind=="TV") player.seekToDefaultPosition(); player.prepare(); player.playWhenReady=intendedPlay } }
             }
         }
         player.addListener(listener)
@@ -162,7 +163,7 @@ import kotlin.math.abs
         onDispose {
             retryJob?.cancel()
             val pos=player.currentPosition; val dur=player.duration
-            vm.task { vm.repo.record(currentRequest,pos,dur) }
+            vm.task { vm.repo.record(currentRequest,pos,dur); yield(); vm.offline.onClosed(currentRequest,pos,dur) }
             view.player=null; player.removeListener(listener); player.release()
         }
     }
@@ -184,6 +185,7 @@ import kotlin.math.abs
         onDispose { owner.lifecycle.removeObserver(observer); activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
     LaunchedEffect(player,muted) { player.volume=if(muted) 0f else 1f }
+    LaunchedEffect(player) { if(!request.preview) vm.autoDownloadNext(currentRequest) }
     LaunchedEffect(player) { while(true) { delay(5000); vm.repo.record(currentRequest,player.currentPosition,player.duration) } }
     Box(modifier.background(Color.Black)) {
         key(player) { AndroidView(factory={ view },modifier=Modifier.fillMaxSize(),update={ v ->

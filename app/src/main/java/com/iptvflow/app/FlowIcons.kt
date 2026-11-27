@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 
 /** Small native vector set; avoids packaging thousands of unused glyphs. */
 object FlowIcons {
+    val Download=icon("Download") { moveTo(12f,2f); lineTo(12f,16f); moveTo(6f,10f); lineTo(12f,16f); lineTo(18f,10f); moveTo(3f,16f); lineTo(3f,22f); lineTo(21f,22f); lineTo(21f,16f) }
     private fun icon(name: String,draw: androidx.compose.ui.graphics.vector.PathBuilder.()->Unit) = ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply { path(fill=null,stroke=SolidColor(Color.White),strokeLineWidth=1.8f,pathBuilder=draw) }.build()
     val LiveTv=icon("TV") { moveTo(8f,2f); lineTo(12f,6f); lineTo(16f,2f); moveTo(4f,6f); lineTo(20f,6f); lineTo(20f,20f); lineTo(4f,20f); close(); moveTo(10f,10f); lineTo(15f,13f); lineTo(10f,16f); close() }
     val Movie=icon("Movie") { moveTo(3f,8f); lineTo(21f,8f); lineTo(21f,21f); lineTo(3f,21f); close(); moveTo(3f,8f); lineTo(2f,4f); lineTo(20f,1f); lineTo(21f,5f); close(); moveTo(7f,3f); lineTo(10f,7f); moveTo(14f,2f); lineTo(17f,6f) }

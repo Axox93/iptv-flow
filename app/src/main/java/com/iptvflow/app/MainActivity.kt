@@ -26,6 +26,16 @@ class MainActivity: ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window,false)
         volumeControlStream=AudioManager.STREAM_MUSIC
         setContent { FlowRoot(vm,isTv,inPip) }
+        if(intent.getBooleanExtra("downloads",false)) { vm.closePlayer(); vm.navigate("downloads") }
+    }
+    override fun onStart() {
+        super.onStart()
+        vm.task { if(vm.offline.snapshot().any { !it.complete }) vm.offline.startExisting() }
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if(intent.getBooleanExtra("downloads",false)) { vm.closePlayer(); vm.navigate("downloads") }
     }
     fun setPlayerFullscreen(enabled: Boolean) {
         playerFullscreen=enabled

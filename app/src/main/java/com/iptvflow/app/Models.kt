@@ -27,7 +27,7 @@ data class EpisodeProgress(val account: String, val series: String, val episode:
 data class Episode(val id: String, val title: String, val season: Int, val number: Int, val extension: String, val duration: String, val plot: String, val image: String)
 data class Detail(val plot: String = "", val genre: String = "", val year: String = "", val duration: String = "", val rating: String = "", val backdrop: String = "", val trailer: String = "", val episodes: List<Episode> = emptyList())
 data class Programme(val title: String, val description: String, val start: Long, val end: Long, val archive: Boolean)
-data class PlayRequest(val content: Content, val episode: Episode? = null, val resume: Long = 0, val catchup: Programme? = null, val preview: Boolean = false)
+data class PlayRequest(val content: Content, val episode: Episode? = null, val resume: Long = 0, val catchup: Programme? = null, val preview: Boolean = false, val offlineId: String = "",val downloadedMedia: androidx.media3.common.MediaItem? = null)
 
 object GroupFilter {
     fun fold(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").uppercase(Locale.ROOT)

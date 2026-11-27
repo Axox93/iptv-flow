@@ -72,7 +72,12 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
                     BackHandler(enabled=playback!=null || screen!="home") { vm.back() }
                     if(playback?.preview==false) FlowPlayer(vm,playback!!,url,Modifier.fillMaxSize(),inPip)
                     else Column(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(if(settings.dark) Color(0xFF102B49) else Color(0xFFD7ECFF),MaterialTheme.colorScheme.background),radius=1600f)).safeDrawingPadding().padding(if(tv) 28.dp else 16.dp)) {
-                        if(accounts.isEmpty() || screen=="login") LoginScreen(vm,accounts.isNotEmpty())
+                        if(screen=="downloads" || screen=="download_settings") {
+                            Header(vm,screen,account?.name ?: "Mode hors connexion")
+                            Spacer(Modifier.height(16.dp))
+                            if(screen=="downloads") DownloadsScreen(vm) else DownloadSettingsScreen(vm)
+                        }
+                        else if(accounts.isEmpty() || screen=="login") LoginScreen(vm,accounts.isNotEmpty())
                         else if(account==null) { CircularProgressIndicator() }
                         else {
                             Header(vm,screen,account!!.name)
@@ -92,6 +97,9 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
                     }
                     if(error!=null) AlertDialog(onDismissRequest={ vm.error.value=null },title={ Text(tr("Information")) },text={ Text(tr(error!!)) },confirmButton={ FlowButton("Fermer",{ vm.error.value=null }) })
                     if(pending!=null) PinDialog("Contrôle parental",onDismiss={ vm.pendingProtected.value=null },onConfirm={ vm.checkProtected(it) })
+                    DownloadDialog(vm)
+                    val offlinePin by vm.pendingOffline.collectAsStateWithLifecycle()
+                    if(offlinePin!=null) PinDialog("Contrôle parental",{ vm.pendingOffline.value=null },{ vm.unlockOffline(it) })
                 }
             }
         }
@@ -114,7 +122,7 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
     }
 }
 @Composable fun FlowIcon(icon: ImageVector,label: String,onClick: ()->Unit) {
-    if(LocalTv.current) FlowButton(when(label) { "Rechercher"->"⌕"; "Actualiser"->"↻"; else->"⚙" },onClick,Modifier.semanticsLabel(tr(label)))
+    if(LocalTv.current) FlowButton(when { label=="Rechercher"->"⌕"; label=="Actualiser"->"↻"; label.contains("télécharg",true)->"↓"; else->"⚙" },onClick,Modifier.semanticsLabel(tr(label)))
     else IconButton(onClick=onClick) { Icon(icon,tr(label)) }
 }
 fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semantics { contentDescription=label })
@@ -139,6 +147,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
             FlowButton(if(busy) "Connexion en cours…" else "Se connecter",{ vm.login(name,server,user,password); password="" },Modifier.fillMaxWidth(),accent=true,enabled=!busy && listOf(name,server,user,password).all { it.isNotBlank() })
             if(server.trim().startsWith("http://")) Text(tr("Ce serveur utilise HTTP : les échanges réseau ne sont pas chiffrés."),fontSize=12.sp)
             Text(tr("IPTV Flow ne fournit aucun abonnement ni contenu. Connectez uniquement vos contenus autorisés."),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowButton("Téléchargements hors connexion",{ vm.navigate("downloads") },Modifier.fillMaxWidth())
             if(canBack) FlowButton("Retour",{ vm.back() })
         }
     }
@@ -150,6 +159,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
 @Composable fun HomeScreen(vm: FlowViewModel) {
     val watches by vm.watches.collectAsStateWithLifecycle()
     val lastKind by vm.kind.collectAsStateWithLifecycle()
+    val downloads by vm.offline.rows.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(24.dp)) {
         Spacer(Modifier.height(if(LocalTv.current) 20.dp else 8.dp))
         Text(tr("Votre divertissement, simplement."),fontSize=if(LocalTv.current) 28.sp else 24.sp,fontWeight=FontWeight.SemiBold)
@@ -160,6 +170,12 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
         }
         Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             listOf("Favoris" to "favorites","Reprendre" to "continue","Historique" to "history").forEach { (label,section) -> FlowButton(label,{ vm.section.value=section; vm.navigate("library") },Modifier.weight(1f)) }
+        }
+        FocusCard(Modifier.fillMaxWidth().height(90.dp),Color(0xFF064977),{ vm.navigate("downloads") }) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                Icon(FlowIcons.Download,null,tint=Electric,modifier=Modifier.size(36.dp))
+                Text("Téléchargements (${downloads.size})",fontSize=22.sp,fontWeight=FontWeight.Bold)
+            }
         }
         val continued=watches.filter { it.kind!="TV" && it.position>0 && !it.watched }.take(10)
         if(continued.isNotEmpty()) {

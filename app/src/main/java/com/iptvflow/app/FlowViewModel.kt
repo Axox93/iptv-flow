@@ -1,3 +1,4 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 package com.iptvflow.app
 
 import android.app.Application
@@ -12,6 +13,12 @@ import kotlinx.coroutines.flow.*
 class FlowViewModel(app: Application): AndroidViewModel(app) {
     val repo=(app as FlowApp).repo
     val prefs=repo.prefs
+    val offline=(app as FlowApp).offline
+    val downloadPlan=MutableStateFlow<OfflinePlan?>(null)
+    val downloadBatch=MutableStateFlow<List<Episode>>(emptyList())
+    val downloadBusy=MutableStateFlow(false)
+    val downloadNotice=MutableStateFlow("")
+    val pendingOffline=MutableStateFlow<OfflineRow?>(null)
     val settings=prefs.settings.stateIn(viewModelScope,SharingStarted.Eagerly,Settings())
     val accounts=repo.dao.accounts().stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
     val account=combine(settings,accounts) { s,a -> a.find { it.id==s.active } }.stateIn(viewModelScope,SharingStarted.Eagerly,null)
@@ -41,7 +48,7 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     private val backStack=ArrayDeque<String>()
     init {
         viewModelScope.launch { settings.map { it.refreshHours }.distinctUntilChanged().collect { (app as FlowApp).schedule(it) } }
-        viewModelScope.launch { account.map { it?.id }.distinctUntilChanged().collect { closePlayer(); parentalUnlocked.value=false; selected.value=null; detail.value=null; category.value=""; query.value="" } }
+        viewModelScope.launch { account.map { it?.id }.distinctUntilChanged().collect { if(playback.value?.offlineId.isNullOrBlank()) closePlayer(); parentalUnlocked.value=false; selected.value=null; detail.value=null; category.value=""; query.value="" } }
     }
     fun task(block: suspend ()->Unit) = viewModelScope.launch { try { block() } catch(e:CancellationException) { throw e } catch(e:Exception) { error.value=friendly(e) } }
     fun login(name: String,server: String,user: String,password: String) { if(busy.value) return; task { busy.value=true; status.value="Vérification de l’abonnement…"; try { val a=repo.login(name,server,user,password); backStack.clear(); screen.value="home"; repo.refresh(a) { status.value=it } } finally { busy.value=false; status.value="" } } }
@@ -71,6 +78,10 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     }
     fun checkProtected(pin: String) { task { if(prefs.checkPin(pin)) { parentalUnlocked.value=true; pendingProtected.value?.let { select(it); if(it.kind=="TV" && screen.value!="catalog") play(it) }; pendingProtected.value=null } else error.value="Code PIN incorrect." } }
     fun play(c: Content,episode: Episode?=null,resume: Boolean=false,preview: Boolean=false,catchup: Programme?=null) { task {
+        if(c.kind!="TV" && catchup==null) {
+            val existing=offline.snapshot().find { it.meta.id==OfflineJson.id(c,episode) && it.complete && it.available }
+            if(existing!=null) { playOffline(existing,resume); return@task }
+        }
         val a=account.value ?: return@task
         val group=repo.dao.groups(c.account,c.kind).find { it.id==c.category }
         if(group?.visible!=true) { error.value="Ce contenu appartient à un groupe masqué ou indisponible."; return@task }
@@ -94,7 +105,70 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
         selected.value=next; play(next)
         val a=account.value ?: return@task; try { epg.value=repo.api.epg(a,prefs.credentials(a.id),next.id) } catch(_:Exception) { epg.value=emptyList() }
     } }
-    fun nextEpisode() { val now=playback.value ?: return; val episodes=detail.value?.episodes ?: return; val index=episodes.indexOfFirst { it.id==now.episode?.id }; if(index>=0 && index+1<episodes.size) play(now.content,episodes[index+1]) }
+    fun nextEpisode() { task {
+        val now=playback.value ?: return@task
+        val metadata=if(now.offlineId.isNotBlank()) offline.dao.get(now.offlineId) else null
+        val episodes=metadata?.let { OfflineJson.episodes(it.episodesJson) } ?: detail.value?.episodes ?: return@task
+        val index=episodes.indexOfFirst { it.id==now.episode?.id }
+        if(index>=0 && index+1<episodes.size) {
+            if(now.offlineId.isNotBlank()) { offline.snapshot().find { it.meta.id==OfflineJson.id(now.content,episodes[index+1]) && it.complete && it.available }?.let { playOffline(it) } }
+            else play(now.content,episodes[index+1])
+        }
+    } }
+    fun prepareDownload(c: Content,e: Episode?=null,episodes: List<Episode> = emptyList()) { if(downloadBusy.value) return; task {
+        downloadBusy.value=true
+        try {
+            val a=repo.dao.accountList().find { it.id==c.account } ?: throw ProviderException("Reconnectez cet abonnement pour préparer un téléchargement.")
+            val group=repo.dao.groups(c.account,c.kind).find { it.id==c.category }
+            if(group?.visible!=true) throw ProviderException("Ce contenu appartient à un groupe masqué ou indisponible.")
+            if(settings.value.parental && !parentalUnlocked.value && GroupFilter.adult(c.title+group.name)) { pendingProtected.value=c; return@task }
+            downloadBatch.value=episodes
+            val first=e ?: episodes.firstOrNull()
+            downloadPlan.value?.helper?.release()
+            downloadPlan.value=offline.prepare(c,first,detail.value ?: Detail(),repo.api.stream(a,prefs.credentials(a.id),PlayRequest(c,first)))
+        } finally { downloadBusy.value=false }
+    } }
+    fun dismissDownload() { downloadPlan.value?.helper?.release(); downloadPlan.value=null; downloadBatch.value=emptyList() }
+    fun confirmDownload(height: Int) { val plan=downloadPlan.value ?: return; val batch=downloadBatch.value; downloadPlan.value=null; downloadBatch.value=emptyList(); task {
+        downloadBusy.value=true
+        var count=0
+        try {
+            val group=repo.dao.groups(plan.content.account,plan.content.kind).find { it.id==plan.content.category }
+            val adult=GroupFilter.adult(plan.content.title+group?.name.orEmpty())
+            try { offline.enqueue(plan,height,adult); count++ } finally { plan.helper.release() }
+            for(e in batch.filter { it.id!=plan.episode?.id }) {
+                val a=repo.dao.accountList().find { it.id==plan.content.account } ?: break
+                val next=offline.prepare(plan.content,e,plan.detail,repo.api.stream(a,prefs.credentials(a.id),PlayRequest(plan.content,e)))
+                try { offline.enqueue(next,height,adult); count++ } finally { next.helper.release() }
+            }
+            downloadNotice.value="$count téléchargement(s) ajouté(s) à la file"
+        } finally { downloadBusy.value=false }
+    } }
+    fun playOffline(row: OfflineRow,resume: Boolean=true) { task {
+        if(!row.complete || !row.available) throw ProviderException("Ce téléchargement n’est pas disponible sur le stockage connecté.")
+        if(settings.value.parental && !parentalUnlocked.value && row.meta.adult) { pendingOffline.value=row; return@task }
+        val c=OfflineJson.content(row.meta.contentJson); val e=OfflineJson.episode(row.meta.episodeJson)
+        val saved=if(e!=null) repo.dao.episodes(c.account,c.id).first().find { it.episode==e.id }?.let { if(it.watched) 0 else it.position } else repo.dao.watch(c.account,c.kind,c.id)?.let { if(it.watched) 0 else it.position }
+        val media=offline.mediaItem(row.meta.id)
+        playbackUrl.value=media.localConfiguration!!.uri.toString()
+        playback.value=PlayRequest(c,e,if(resume) saved ?: 0 else 0,offlineId=row.meta.id,downloadedMedia=media)
+    } }
+    fun unlockOffline(pin: String) { task { if(prefs.checkPin(pin)) { parentalUnlocked.value=true; val row=pendingOffline.value; pendingOffline.value=null; row?.let { playOffline(it) } } else error.value="Code PIN incorrect." } }
+    fun autoDownloadNext(request: PlayRequest) { if(!offline.options.value.autoNext || request.episode==null) return; task {
+        val meta=if(request.offlineId.isNotBlank()) offline.dao.get(request.offlineId) else null
+        // Automatic downloading is limited to a series for which the user already authorised a download.
+        val known=meta ?: offline.dao.all().firstOrNull { it.account==request.content.account && it.contentId==request.content.id && it.kind=="SERIES" } ?: return@task
+        val episodes=OfflineJson.episodes(known.episodesJson)
+        val index=episodes.indexOfFirst { it.id==request.episode.id }
+        if(index<0 || index+1>=episodes.size) return@task
+        val next=episodes[index+1]
+        if(offline.snapshot().any { it.meta.id==OfflineJson.id(request.content,next) }) return@task
+        val a=repo.dao.accountList().find { it.id==request.content.account } ?: return@task
+        try {
+            val plan=offline.prepare(request.content,next,Detail(episodes=episodes),repo.api.stream(a,prefs.credentials(a.id),PlayRequest(request.content,next)))
+            try { offline.enqueue(plan,offline.options.value.quality,known.adult) } finally { plan.helper.release() }
+        } catch(_:ProviderException) { /* Keep offline playback independent of network availability. */ }
+    } }
     fun guide() { val c=selected.value ?: return; task { val a=account.value ?: return@task; epg.value=repo.api.epg(a,prefs.credentials(a.id),c.id,true); navigate("epg") } }
     fun search(value: String) { query.value=value }
     private var searchJob: Job?=null
@@ -113,6 +187,7 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     fun back() {
         when { playback.value?.preview==false -> closePlayer(); backStack.isNotEmpty() -> { closePlayer(); screen.value=backStack.removeLast() }; screen.value!="home" -> { closePlayer(); screen.value="home" }; else -> {} }
     }
+    override fun onCleared() { downloadPlan.value?.helper?.release(); super.onCleared() }
     companion object {
         fun escapeLike(value: String) = value.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")
         fun friendly(e: Exception): String = when(e) {
