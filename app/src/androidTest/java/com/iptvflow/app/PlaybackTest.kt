@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,7 +65,10 @@ class PlaybackTest {
                 val channel=runBlocking { vm.repo.dao.content(a.id,"TV","1")!! }
                 val file=java.io.File(rule.activity.cacheDir,"test-only-channel.mp4")
                 InstrumentationRegistry.getInstrumentation().context.assets.open("sample.mp4").use { source -> file.outputStream().use { source.copyTo(it) } }
-                rule.runOnUiThread { vm.playbackUrl.value=file.toURI().toString(); vm.playback.value=PlayRequest(channel) }
+                rule.runOnUiThread { vm.playbackUrl.value=file.toURI().toString(); vm.playback.value=PlayRequest(channel,preview=true) }
+                rule.waitForIdle()
+                rule.runOnUiThread { assertFalse(rule.activity.playerFullscreen); vm.choose(channel) }
+                rule.waitUntil(10000) { vm.playback.value?.preview==false && rule.activity.playerFullscreen }
                 var view: PlayerView?=null
                 rule.waitUntil(10000) { rule.runOnUiThread { view=find(rule.activity.window.decorView) }; view!=null }
                 rule.runOnUiThread { view!!.player!!.repeatMode=Player.REPEAT_MODE_ONE; view!!.player!!.seekTo(0); view!!.player!!.play(); view!!.hideController() }
@@ -78,4 +83,42 @@ class PlaybackTest {
             } finally { runBlocking { vm.repo.removeAccount(a.id) } }
         }
     }
-}
+    @Test fun softwareAudioDecodesDolbyAndAacWithSoundEnabled() {
+        assertTrue(androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable())
+        for(asset in listOf("sample.eac3","sample.mp4")) {
+            val file=java.io.File(rule.activity.cacheDir,"audio-$asset")
+            InstrumentationRegistry.getInstrumentation().context.assets.open(asset).use { input -> file.outputStream().use { input.copyTo(it) } }
+            val item=Content("audio-test","FILM","fixture","fixture","Audio")
+            rule.runOnUiThread { rule.activity.setContent { FlowPlayer(rule.activity.vm,PlayRequest(item,preview=true),file.toURI().toString(),Modifier.fillMaxSize()) } }
+            var decoded=false
+            rule.waitUntil(30000) {
+                rule.runOnUiThread {
+                    val p=find(rule.activity.window.decorView)?.player as? androidx.media3.exoplayer.ExoPlayer
+                    decoded=p!=null && p.volume==1f && p.currentTracks.isTypeSelected(androidx.media3.common.C.TRACK_TYPE_AUDIO) && (p.audioDecoderCounters?.renderedOutputBufferCount ?: 0)>0
+                }
+                decoded
+            }
+            rule.onNodeWithText("Couper le son").performClick()
+            rule.waitForIdle()
+            rule.runOnUiThread { assertEquals(0f,find(rule.activity.window.decorView)!!.player!!.volume) }
+            rule.onNodeWithText("Activer le son").performClick()
+            rule.waitForIdle()
+            rule.runOnUiThread { assertEquals(1f,find(rule.activity.window.decorView)!!.player!!.volume); rule.activity.setContent {} }
+            rule.waitForIdle()
+            file.delete()
+        }
+    }
+    @Test fun fullscreenHidesBarsAndRestoresThemOnExit() {
+        val file=java.io.File(rule.activity.cacheDir,"fullscreen.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("sample.mp4").use { input -> file.outputStream().use { input.copyTo(it) } }
+        for(kind in listOf("TV","FILM","SERIES")) {
+            val item=Content("fullscreen-test",kind,"fixture","fixture","Plein écran")
+            rule.runOnUiThread { rule.activity.setContent { FlowPlayer(rule.activity.vm,PlayRequest(item),file.toURI().toString(),Modifier.fillMaxSize()) } }
+            var hidden=false
+            rule.waitUntil(10000) { rule.runOnUiThread { hidden=rule.activity.playerFullscreen && androidx.core.view.ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.systemBars())==false }; hidden }
+            rule.runOnUiThread { rule.activity.setContent {} }
+            rule.waitForIdle()
+            assertFalse(rule.activity.playerFullscreen)
+        }
+        file.delete()
+    }}

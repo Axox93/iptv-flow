@@ -1,3 +1,23 @@
+# Vérification — IPTV Flow 1.0.1
+
+Date : 27 novembre 2026.
+
+- Compilation debug, release, tests Android et Lint réussie avec JDK 21 / SDK 36.
+- 13 tests unitaires réussis ; Lint : 0 erreur, 17 avertissements.
+- 9 tests Android instrumentés réussis en 55,396 secondes sur tablette émulée API 35, x86_64, 1280 × 800.
+- Audio : chargement de FFmpeg, décodage réel des échantillons AAC et Dolby E-AC-3, piste audio sélectionnée, buffers rendus, volume initial à 1, boutons couper/activer vérifiés.
+- Plein écran : barres système masquées pour TV, films et séries ; restauration à la fermeture. Deuxième validation de la chaîne ouvrant le plein écran et zapping D-pad vérifiés.
+- Parcours tactile, navigation à la télécommande, stockage chiffré, catalogue et personnalisation des groupes : réussis.
+- Installation 1.0.0 puis mise à jour 1.0.1 sans désinstallation : réussie. Même certificat de signature.
+- APK release installé et démarrage à froid réussi en 1 603 ms après effacement des seules données de test de l’émulateur.
+- APK universel, bibliothèques FFmpeg présentes pour arm64-v8a, armeabi-v7a, x86 et x86_64. Signature et alignement 16 Ko vérifiés. Notices conservées. Échantillons de tests absents de l’APK distribué.
+
+Les journaux sont dans `verification/*1.0.1*`. Le test audio vérifie le décodage et le rendu par Android ; la sortie haut-parleur hôte de l’émulateur est désactivée. Aucun test matériel Honor Pad ou abonnement réel n’a été disponible. Le codec exact des flux signalés reste inconnu. La validation finale sur la tablette de l’utilisateur est donc nécessaire.
+
+Résultats historiques de la version précédente :
+
+---
+
 # Vérification — IPTV Flow 1.0.0
 
 Date : 27 novembre 2026.

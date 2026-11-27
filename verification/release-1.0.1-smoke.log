@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.iptvflow.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.iptvflow.app/.MainActivity
+TotalTime: 1603
+WaitTime: 1608
+Complete

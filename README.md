@@ -81,7 +81,7 @@ Sur tablette, les listes et grilles sont tactiles, les groupes passent en rangé
 
 Le lecteur Media3 prend en charge les médias HLS et les conteneurs courants MPEG-TS, MP4 et MKV **dans la limite des codecs disponibles sur l’appareil**. Il propose les commandes natives de transport, le choix des pistes audio / sous-titres disponibles, un format original / 16:9 / 4:3 / zoom, un tampon réglable et la résolution reçue. Les coupures réseau déclenchent jusqu’à cinq nouvelles tentatives avec délai croissant. Un bouton Réessayer reste disponible après échec.
 
-La progression est sauvegardée toutes les cinq secondes, à la fermeture du lecteur et à sa mise en arrière-plan. Les épisodes terminés à 95 % sont marqués comme vus. Le passage au suivant respecte l’option des réglages. L’aperçu TV est muet et n’ajoute pas d’entrée d’historique. Un lecteur externe installé peut être ouvert via le bouton Externe ; il reçoit alors l’URL du flux et ses identifiants, nécessaires à la lecture. Sa progression ne peut pas être récupérée par IPTV Flow.
+La progression est sauvegardée toutes les cinq secondes, à la fermeture du lecteur et à sa mise en arrière-plan. Les épisodes terminés à 95 % sont marqués comme vus. Le passage au suivant respecte l’option des réglages. L’aperçu TV active le son et n’ajoute pas d’entrée d’historique. Un lecteur externe installé peut être ouvert via le bouton Externe ; il reçoit alors l’URL du flux et ses identifiants, nécessaires à la lecture. Sa progression ne peut pas être récupérée par IPTV Flow.
 
 ## Données du fournisseur
 
@@ -137,3 +137,13 @@ Les tests instrumentés utilisent un serveur Xtream local **défini exclusivemen
 Consulter `VALIDATION.md` pour les résultats effectivement obtenus sur la machine de construction et les validations restant à effectuer. Un test écrit n’est pas présenté comme un test exécuté. Aucun accès à un fournisseur réel n’a été fourni avec le cahier des charges.
 
 Documentation de référence : [Compose for TV](https://developer.android.com/training/tv/playback/compose), [Media3 ExoPlayer](https://developer.android.com/media/media3/exoplayer), [Room](https://developer.android.com/training/data-storage/room), [WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager).
+
+## Audio et plein écran — 1.0.1
+
+Le lecteur active le son dans l’aperçu TV et la lecture complète. « Couper le son » permet de le désactiver volontairement. Les touches de volume règlent le volume multimédia. « Pistes audio » permet de choisir la langue disponible.
+
+Le décodeur logiciel FFmpeg est préféré pour les pistes audio, notamment AC-3, E-AC-3 et DTS, afin de prendre en charge les tablettes dépourvues de ces décodeurs. La vidéo conserve le décodage matériel disponible. Les licences sont fournies dans `third-party/audio` et conservées dans l’APK.
+
+Sources correspondantes et instructions de reconstruction/remplacement de la bibliothèque : https://repo.maven.apache.org/maven2/io/put/media3-ffmpeg-decoder/1.11.1+2/media3-ffmpeg-decoder-1.11.1+2-ffmpeg-source.tar.xz . Le code Java/JNI est Apache-2.0 et FFmpeg LGPL-2.1-or-later ; consulter les notices complètes. L’application ne bloque pas le remplacement de libffmpegJNI.so par une version reconstruite.
+
+Films et épisodes ouvrent le lecteur en plein écran immersif. En TV, toucher l’aperçu, choisir « Plein écran » ou valider une deuxième fois la même chaîne agrandit la lecture. Les barres Android sont masquées et restent accessibles par balayage. Retour quitte le lecteur et restaure les barres.

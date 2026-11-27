@@ -12,7 +12,7 @@ Cette version est une application native fonctionnelle. Elle n'est pas encore un
 - Décodage MP4 dans le lecteur Media3, déplacement dans la vidéo, changement de source et traitement des touches de zapping.
 - Icône de lancement vectorielle et bannière Android TV incluses.
 
-La validation locale comprend 13 tests unitaires et 7 tests Android instrumentés. Voir [le rapport détaillé](VALIDATION.md).
+La validation locale comprend 13 tests unitaires et 9 tests Android instrumentés. Voir [le rapport détaillé](VALIDATION.md).
 
 ## Implémenté, mais à valider avec un fournisseur et des appareils réels
 

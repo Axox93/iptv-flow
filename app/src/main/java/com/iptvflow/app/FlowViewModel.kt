@@ -48,7 +48,13 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     fun refresh() { if(busy.value) return; val a=account.value ?: return; task { busy.value=true; try { repo.refresh(a) { status.value=it } } finally { busy.value=false; status.value="" } } }
     fun navigate(value: String) { if(value==screen.value) return; if(value=="home") backStack.clear() else backStack.addLast(screen.value); if(playback.value?.preview==true) closePlayer(); screen.value=value; error.value=null }
     fun open(k: Kind) { closePlayer(); backStack.clear(); backStack.addLast("home"); kind.value=k; category.value=""; query.value=""; selected.value=null; detail.value=null; screen.value="catalog" }
-    fun choose(c: Content) { task {
+    fun choose(c: Content) {
+        val current=playback.value
+        if(c.kind=="TV" && current?.preview==true && current.content.account==c.account && current.content.id==c.id) {
+            fullscreen()
+            return
+        }
+        task {
         val g=repo.dao.groups(c.account,c.kind).find { it.id==c.category }
         if(settings.value.parental && !parentalUnlocked.value && GroupFilter.adult(c.title+" "+g?.name.orEmpty())) { pendingProtected.value=c; return@task }
         select(c)

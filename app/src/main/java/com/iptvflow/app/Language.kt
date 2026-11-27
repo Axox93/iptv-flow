@@ -34,6 +34,10 @@ private val errors=mapOf(
     "Cache des images effacé." to "Image cache cleared."
 )
 private val english = mapOf(
+    "Activer le son" to "Unmute", "Couper le son" to "Mute", "Pistes audio" to "Audio tracks", "Afficher en plein écran" to "Open full screen",
+    "Ce flux ne contient pas de piste audio." to "This stream has no audio track.",
+    "Piste audio non prise en charge par cet appareil. Essayez une autre piste audio ou un lecteur externe." to "Audio track unsupported on this device. Try another audio track or an external player.",
+    "Sortie audio indisponible. Essayez une autre piste audio ou un lecteur externe." to "Audio output unavailable. Try another audio track or an external player.",
     "TV" to "TV", "Films" to "Movies", "Séries" to "Series", "Tous" to "All",
     "Retour" to "Back", "Fermer" to "Close", "Annuler" to "Cancel", "Valider" to "Confirm", "Enregistrer" to "Save", "Information" to "Information",
     "Rechercher" to "Search", "Actualiser" to "Refresh", "Réglages" to "Settings", "Favoris" to "Favorites", "Reprendre" to "Continue", "Historique" to "History",
