@@ -121,4 +121,68 @@ class PlaybackTest {
             assertFalse(rule.activity.playerFullscreen)
         }
         file.delete()
-    }}
+    }
+    @Test fun tabletTouchPausesAndResumesFilmsAndEpisodes() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val file=java.io.File(rule.activity.cacheDir,"touch-pause.mp4")
+        instrumentation.context.assets.open("sample.mp4").use { input -> file.outputStream().use { input.copyTo(it) } }
+        fun tap(button: View) {
+            val rect=android.graphics.Rect()
+            rule.runOnUiThread { assertTrue(button.getGlobalVisibleRect(rect)) }
+            val now=android.os.SystemClock.uptimeMillis()
+            for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+                val event=android.view.MotionEvent.obtain(now,android.os.SystemClock.uptimeMillis(),action,rect.exactCenterX(),rect.exactCenterY(),0)
+                event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                instrumentation.sendPointerSync(event)
+                event.recycle()
+            }
+            instrumentation.waitForIdleSync()
+        }
+        try {
+            for(kind in listOf("FILM","SERIES")) {
+                val item=Content("touch-pause-test",kind,"fixture","fixture","Pause tactile")
+                val episode=if(kind=="SERIES") Episode("episode","Épisode",1,1,"mp4","","","") else null
+                rule.runOnUiThread { rule.activity.setContent { FlowPlayer(rule.activity.vm,PlayRequest(item,episode),file.toURI().toString(),Modifier.fillMaxSize()) } }
+                var view: PlayerView?=null
+                var playing=false
+                rule.waitUntil(30000) { rule.runOnUiThread { view=find(rule.activity.window.decorView); playing=view?.player?.isPlaying==true }; playing }
+                rule.runOnUiThread { view!!.player!!.repeatMode=Player.REPEAT_MODE_ONE; view!!.controllerShowTimeoutMs=0; view!!.showController() }
+                rule.waitForIdle()
+                val button=view!!.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)
+                // Inject real screen touches: performClick() would bypass an overlapping Compose layer.
+                tap(button)
+                var paused=false
+                rule.waitUntil(5000) { rule.runOnUiThread { paused=!view!!.player!!.playWhenReady && !view!!.player!!.isPlaying }; paused }
+                var position=0L
+                rule.runOnUiThread { position=view!!.player!!.currentPosition }
+                android.os.SystemClock.sleep(300)
+                rule.runOnUiThread { assertTrue("Paused $kind still advances",kotlin.math.abs(position-view!!.player!!.currentPosition)<100) }
+                tap(button)
+                rule.waitUntil(5000) { rule.runOnUiThread { playing=view!!.player!!.isPlaying && view!!.player!!.currentPosition>position }; playing }
+                rule.runOnUiThread {
+                    val lp=rule.activity.window.attributes; lp.screenBrightness=0.5f; rule.activity.window.attributes=lp
+                    view!!.hideController()
+                }
+                var hidden=false
+                rule.waitUntil(10000) { rule.runOnUiThread { hidden=view!!.findViewById<View>(androidx.media3.ui.R.id.exo_controller).visibility!=View.VISIBLE }; hidden }
+                val rect=android.graphics.Rect()
+                rule.runOnUiThread { assertTrue(view!!.getGlobalVisibleRect(rect)) }
+                val down=android.os.SystemClock.uptimeMillis()
+                for(step in 0..10) {
+                    val action=when(step) { 0 -> android.view.MotionEvent.ACTION_DOWN; 10 -> android.view.MotionEvent.ACTION_UP; else -> android.view.MotionEvent.ACTION_MOVE }
+                    val event=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,rect.left+rect.width()*0.25f,rect.top+rect.height()*(0.75f-step*0.04f),0)
+                    event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    instrumentation.sendPointerSync(event); event.recycle()
+                    android.os.SystemClock.sleep(16)
+                }
+                rule.runOnUiThread { assertTrue("Brightness gesture stopped working",rule.activity.window.attributes.screenBrightness>0.6f) }
+                rule.runOnUiThread { rule.activity.setContent {} }
+                rule.waitForIdle()
+            }
+        } finally {
+            rule.runOnUiThread { rule.activity.setContent {} }
+            rule.waitForIdle()
+            file.delete()
+        }
+    }
+}

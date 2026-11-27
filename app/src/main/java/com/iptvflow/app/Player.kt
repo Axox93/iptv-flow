@@ -5,11 +5,11 @@ import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Text
@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -68,7 +67,58 @@ import kotlin.math.abs
     }
     // Keep disposal/progress callbacks bound to their own stream when zapping.
     val currentRequest by key(player) { rememberUpdatedState(request) }
+    val currentInPip by rememberUpdatedState(inPip)
     val view=remember(player) { object: PlayerView(context) {
+        private var allowDrag=false
+        private var dragging=false
+        private var startX=0f
+        private var startY=0f
+        private var lastY=0f
+        private var volumeDelta=0f
+        private val touchSlop=ViewConfiguration.get(context).scaledTouchSlop
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if(event.actionMasked==MotionEvent.ACTION_DOWN) {
+                // Native controls receive every tap. Gestures start only on unobstructed video.
+                allowDrag=!activity.isTv && !locked && !currentRequest.preview && !currentInPip && !isControllerFullyVisible
+                dragging=false
+                startX=event.x; startY=event.y; lastY=event.y; volumeDelta=0f
+            }
+            if(allowDrag && event.actionMasked==MotionEvent.ACTION_MOVE) {
+                val dx=event.x-startX
+                val dy=event.y-startY
+                if(!dragging && abs(dy)>touchSlop && abs(dy)>abs(dx)) {
+                    dragging=true
+                    val cancel=MotionEvent.obtain(event)
+                    cancel.action=MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                }
+                if(dragging) {
+                    val delta=event.y-lastY
+                    val gestureHeight=height.coerceAtLeast(1)
+                    if(startX<width/2f) {
+                        val lp=activity.window.attributes
+                        val base=lp.screenBrightness.takeIf { it>=0 } ?: 0.5f
+                        lp.screenBrightness=(base-delta/gestureHeight).coerceIn(0.02f,1f)
+                        activity.window.attributes=lp
+                    } else {
+                        volumeDelta+=delta
+                        if(abs(volumeDelta)>gestureHeight/15f) {
+                            val audio=context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+                            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,if(volumeDelta<0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI)
+                            volumeDelta=0f
+                        }
+                    }
+                    lastY=event.y
+                    return true
+                }
+            }
+            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL) {
+                allowDrag=false
+                if(dragging) { dragging=false; return true }
+            }
+            return super.dispatchTouchEvent(event)
+        }
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val r=currentRequest
             // Handle channel keys before PlayerView consumes D-pad to reveal controls.
@@ -141,14 +191,6 @@ import kotlin.math.abs
             v.resizeMode=if(aspect==3) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             if(aspect==1 || aspect==2) { val ratio=if(aspect==1) 16f/9 else 4f/3; v.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)?.setAspectRatio(ratio) }
         }) }
-        if(!activity.isTv && !locked && !request.preview && !inPip) Box(Modifier.fillMaxSize().padding(top=72.dp,bottom=100.dp).pointerInput(player) { detectTapGestures(onTap={ view.showController() }) }.pointerInput(player) {
-            var left=true; var accum=0f
-            detectVerticalDragGestures(onDragStart={ left=it.x<size.width/2; accum=0f },onVerticalDrag={ change,delta ->
-                change.consume(); accum+=delta
-                if(left) { val lp=activity.window.attributes; val base=lp.screenBrightness.takeIf { it>=0 } ?: 0.5f; lp.screenBrightness=(base-delta/size.height).coerceIn(0.02f,1f); activity.window.attributes=lp }
-                else if(abs(accum)>size.height/15) { val audio=context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager; audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,if(accum<0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI); accum=0f }
-            })
-        })
         if(request.preview) Box(Modifier.matchParentSize().semanticsLabel(tr("Afficher en plein écran")).clickable { vm.fullscreen() })
         if(!request.preview && !inPip && (controls || locked || message.isNotEmpty() || audioNotice.isNotEmpty())) Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha=0.65f)).padding(10.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
