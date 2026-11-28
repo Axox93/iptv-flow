@@ -12,7 +12,7 @@ Cette version est une application native fonctionnelle. Elle n'est pas encore un
 - Décodage MP4 dans le lecteur Media3, déplacement dans la vidéo, changement de source et traitement des touches de zapping.
 - Icône de lancement vectorielle et bannière Android TV incluses.
 
-La validation locale comprend 13 tests unitaires et 10 tests Android instrumentés. Voir [le rapport détaillé](VALIDATION.md).
+La validation locale comprend 13 tests unitaires, 15 tests Android instrumentés et trois phases de contrôle après arrêt du processus. Voir [le rapport détaillé](VALIDATION.md).
 
 ## Implémenté, mais à valider avec un fournisseur et des appareils réels
 
@@ -33,6 +33,12 @@ La validation locale comprend 13 tests unitaires et 10 tests Android instrument�
 
 ## Compilation GitHub
 
-Le workflow [Android APK](.github/workflows/android.yml) compile le projet, exécute les tests unitaires et Lint, et publie l'APK dans les artefacts du run. Il ne lance pas les tests sur émulateur Android : les sept résultats instrumentés indiqués ci-dessus proviennent de la validation locale.
+Le workflow [Android APK](.github/workflows/android.yml) compile le projet, exécute les tests unitaires et Lint, et publie l'APK dans les artefacts du run. Il ne lance pas les tests sur émulateur Android : les résultats instrumentés et les contrôles réseau du rapport proviennent de la validation locale.
 
-Les APK GitHub utilisent un certificat de développement généré par le runner. Il peut différer du certificat de l'APK local et de celui d'un autre run. Une installation par-dessus un APK signé avec une autre clé est refusée par Android ; utiliser une clé de production stable pour résoudre ce point. Aucune clé privée ou donnée d'abonnement n'est publiée dans le dépôt.
+Les artefacts bruts GitHub Actions utilisent un certificat de développement généré par le runner. Il peut différer du certificat de l'APK local et de celui d'un autre run. Une installation par-dessus un APK signé avec une autre clé est refusée par Android ; utiliser une clé de production stable pour résoudre ce point. Aucune clé privée ou donnée d'abonnement n'est publiée dans le dépôt.
+
+## Demande retenue pour une étape ultérieure : consultation à distance
+
+Une page web privée, en consultation seule, doit permettre au propriétaire de consulter le serveur, l’identifiant et le mot de passe en clair après authentification. Pas de modification distante ni de synchronisation descendante vers Android TV ou tablette. Cette page et son backend ne sont pas inclus dans la version 1.1.0 et aucune donnée d’abonnement ne leur est envoyée. Un projet backend et la gestion d’une clé de chiffrement accessible aux appareils autorisés restent à configurer ; la clé locale Android Keystore ne se transfère pas telle quelle dans un navigateur. Supabase Auth et des règles RLS sont une possibilité pour ce futur espace privé : https://supabase.com/docs/guides/database/postgres/row-level-security .
+
+Les APK joints aux releases sont compilés sur GitHub puis signés localement avec le certificat des versions précédentes, pour permettre la mise à jour sans désinstallation. Les notices et le contenu compilé sont conservés.

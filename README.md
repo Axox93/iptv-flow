@@ -12,7 +12,7 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour les versions 1.0.0 et 1.0.1 sans désinstallation, télécharger **IPTV-Flow-1.0.2.apk** dans [la version 1.0.2](https://github.com/Axox93/iptv-flow/releases/tag/v1.0.2-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour mettre à jour les versions 1.0.x sans désinstallation, télécharger **IPTV-Flow-1.1.0.apk** dans [la version 1.1.0](https://github.com/Axox93/iptv-flow/releases/tag/v1.1.0-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
 
 ## Compiler sur GitHub
 
@@ -157,3 +157,33 @@ Films et épisodes ouvrent le lecteur en plein écran immersif. En TV, toucher l
 La zone des gestes ne recouvre plus les boutons natifs Media3. Pause et reprise sont vérifiées avec de véritables appuis à l’écran, sur un film et un épisode. Les gestes verticaux de luminosité et de volume démarrent sur la vidéo lorsque les commandes sont masquées ; les commandes visibles conservent leurs interactions natives.
 
 La release 1.0.2 provient de la compilation GitHub Actions, puis reçoit localement le même certificat de développement que les anciennes versions afin de préserver la mise à jour. Aucun code, ressource ou bibliothèque de cet APK ne change lors de cette signature. Les 10 tests Android sont exécutés sur cet APK de release. Les détails et résultats se trouvent dans `VALIDATION.md`.
+
+## Téléchargements et lecture hors connexion — 1.1.0
+
+Sur une fiche de film, choisir **Télécharger**. Pour une série, utiliser la flèche près de chaque épisode, sélectionner plusieurs épisodes, ou choisir **Télécharger la saison**. La boîte de dialogue affiche les résolutions réellement annoncées par un flux HLS. Un fichier direct conserve sa qualité d’origine ; aucune conversion ni qualité fictive ne sont proposées. Confirmer que le fournisseur autorise la conservation hors connexion.
+
+La rubrique **Téléchargements** est accessible depuis l’accueil et depuis l’écran de connexion, même sans abonnement actif. Elle affiche les affiches enregistrées, le synopsis, les informations des épisodes, la progression, la taille et les états. Pause, reprise, reprise après erreur, annulation et suppression utilisent le véritable DownloadManager Media3. La file et les données partielles sont conservées après un arrêt de l’application ; une reprise efficace dépend du support des requêtes Range par le serveur.
+
+Les fichiers directs compatibles avec Media3 et les flux **HLS VOD terminés** sont pris en charge. Les chaînes TV en direct ne sont pas enregistrées. La lecture d’un téléchargement terminé utilise le cache Media3 avec une source réseau désactivée : aucun basculement automatique vers le serveur. Les fichiers de cache ne sont pas exportés vers VLC ; le lecteur externe reste disponible pour les contenus en ligne.
+
+Les téléchargements tournent dans un DownloadService Android avec notification de progression, après demande de permission sur Android 13 et plus. Les restrictions système de batterie et de durée des services restent applicables ; la file est conservée si Android interrompt le service. Ouvrir l’application permet de la reprendre.
+
+Dans **Réglages → Paramètres des téléchargements**, choisir :
+
+- Réseau non facturé (Wi-Fi ou Ethernet compatible) ou tout réseau connecté.
+- Qualité préférée et un à quatre téléchargements simultanés.
+- Mémoire interne ou volumes SD / USB pour lesquels Android expose un dossier accessible à l’application. Un sélecteur SAF arbitraire ne convient pas au cache Media3. Le support ne se change que lorsque la bibliothèque est vide ; les téléchargements ne sont pas déplacés automatiquement. Reconnecter un support absent pour accéder à ses fichiers.
+- Suppression après au moins 95 % de lecture, à la fermeture du lecteur.
+- Téléchargement de l’épisode suivant au démarrage de la lecture, pour une série déjà autorisée au téléchargement et avec un réseau autorisé disponible.
+
+L’espace disponible est vérifié avant chaque ajout, en tenant compte de la file. Un contrôle pendant la copie préserve une réserve de 64 Mio sur le support. Les tailles HLS annoncées avant la copie sont des estimations. Les affiches et métadonnées sont conservées séparément du catalogue et survivent à son actualisation. Les nouveaux réglages sont inclus dans la sauvegarde des préférences ; les fichiers vidéo et les chemins de stockage propres à l’appareil ne le sont pas.
+
+Aucun mécanisme DRM ni refus du fournisseur n’est contourné. Les flux nécessitant une licence hors ligne non fournie ou non prise en charge ne sont pas rendus lisibles par cette fonction. Les téléchargements utilisent les dossiers propres à l’application : une désinstallation ou un effacement de ses données peut les supprimer. Installer les mises à jour par-dessus la version existante pour les conserver.
+
+### Vérifications hors connexion
+
+`OfflineTest` utilise exclusivement les fixtures de `src/androidTest` : HTTP direct, interruption TCP et reprise Range, activité en arrière-plan, HLS avec sélection de variante, mode avion et serveur arrêté, suppression des fichiers, manque d’espace, suppression automatique et épisode suivant automatique. Les fixtures et le petit serveur Node de développement ne figurent jamais dans l’APK distribué.
+
+`OfflineRestartTest` est un test en trois phases séparées par un arrêt réel du processus. Il est ignoré dans une exécution générale sans arguments. Sur un émulateur dédié, lancer `tools/offline-fixture-server.cjs` avec Node en lui passant un chemin JSON de sortie. Lire son port, établir `adb reverse tcp:38080 tcp:PORT`, puis exécuter la méthode `processRestartProbe` avec `offlinePhase=queue` et `fixtureUrl=http://127.0.0.1:38080`. Arrêter le processus Android avec `am force-stop com.iptvflow.app`, puis exécuter `offlinePhase=resume`. Enfin arrêter le serveur de fixture, activer le mode avion et désactiver le Wi-Fi avant un nouvel arrêt du processus et `offlinePhase=offline`. Restaurer le réseau après les essais. Ces tests modifient le réseau du seul appareil de test ; utiliser un émulateur sans abonnements personnels.
+
+Les résultats exécutés et la portée matérielle sont décrits dans `VALIDATION.md`.

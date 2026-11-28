@@ -1,3 +1,41 @@
+# Vérification — IPTV Flow 1.1.0
+
+Date : 28 novembre 2026.
+
+## Résultat livré
+
+- Compilation GitHub Actions réussie : https://github.com/Axox93/iptv-flow/actions/runs/46177716398 , commit applicatif `54a45f6d66daa5a408705357fae326c460a92ffd`.
+- 13 tests unitaires réussis ; Lint : 0 erreur, 22 avertissements.
+- 15 tests Android instrumentés réussis sur le dernier APK de release, en 67,716 secondes. Résultat complet dans `verification/android-1.1.0.log`.
+- Cinq nouveaux scénarios : interruption TCP et reprise Range, téléchargement pendant la mise en arrière-plan de l’activité, MP4 en mode avion sans serveur puis suppression des fichiers et de l’affiche ; HLS VOD avec sélection de variante et lecture sans serveur, tactile et D-pad ; manque d’espace et suppression automatique après visionnage ; téléchargement automatique du prochain épisode autorisé ; relance d’un téléchargement en état FAILED, sans recréer ses métadonnées.
+- Les dix scénarios existants continuent de passer : connexion, catalogue, groupes, chiffrement, sauvegarde/restauration, lecture, pause/reprise par vrais appuis tactiles, zapping et plein écran.
+
+## Persistance contrôlée en processus séparés
+
+Le test `OfflineRestartTest` est exécuté à part : mise en file et pause, arrêt complet du processus, reprise dans un nouveau processus, puis nouveau démarrage à froid en mode avion après arrêt du serveur HTTP de fixture. Les trois phases passent. Le serveur a reçu une reprise à l’octet **155 648**, et non une nouvelle copie depuis zéro. La dernière phase relit la vidéo depuis le cache et supprime l’entrée et ses fichiers. Les journaux et les requêtes Range sont conservés dans `verification/offline-*-1.1.0.*`.
+
+## APK et installation
+
+L’APK distribué provient réellement de GitHub Actions. Il est resigné localement avec le certificat existant ; les 312 entrées de contenu, hors signatures, sont identiques au binaire du runner. Les médias de test sont absents de la release. Signature et alignement 16 Ko vérifiés. Profil release non débogable, certificat de développement.
+
+APK GitHub avant signature : SHA-256 `95b99509caa2082b8cf6addfd63617af689c777dcdb8d936e1e7b0417d516cfc`.
+APK final : SHA-256 `69fd2dcaddfebaeedd05fb0d9d7ed864e25ebebe1a630ea9e621025425bc715c`.
+Certificat : SHA-256 `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+
+Les mises à jour sans effacement des données ont été installées pendant les tests, y compris avec un téléchargement déjà conservé dans le cache. L’écran Téléchargements s’ouvre sans abonnement enregistré : démarrage à froid en 2 079 ms après nettoyage des seules données de fixture. La capture `IPTV-Flow-telechargements.png` montre cette interface réelle, vide de tout faux catalogue.
+
+## Portée et limites
+
+Émulateur tablette Android 15 / API 35, x86_64, 1280 × 800. Le D-pad emploie les composants Compose for TV sur cet émulateur ; aucun téléviseur ou Honor Pad physique n’a été connecté. Aucun fournisseur réel, licence DRM hors ligne ni support USB / microSD physique n’a été fourni. Leur compatibilité reste à confirmer. Les volumes proposés sont ceux exposant un dossier Android accessible à l’application ; changement de support uniquement avec bibliothèque vide. Aucun déplacement automatique ni téléchargement de chaînes TV en direct. Les contenus nécessitant une licence DRM non prise en charge ne sont pas déprotégés.
+
+Les phases de persistance ont été réalisées sur le même moteur de téléchargement et de cache avant le dernier ajustement qui masque l’action de lecture externe dans le lecteur hors connexion. Le dernier APK complet a ensuite passé la suite des 15 tests.
+
+L’accès web privé demandé pour consulter les identifiants reste une fonction future distincte ; aucune transmission de données à Supabase n’est implémentée dans cette version.
+
+---
+
+Résultats historiques des versions précédentes :
+
 # Vérification — IPTV Flow 1.0.2
 
 Date : 28 novembre 2026.
