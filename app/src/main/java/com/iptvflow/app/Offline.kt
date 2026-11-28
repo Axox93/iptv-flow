@@ -153,7 +153,11 @@ class OfflineStore(val context: Context,private val prefs: Preferences) {
             val audio=formats.filter { it.height<=0 }.maxOfOrNull { it.bitrate.coerceAtLeast(0) } ?: 128_000
             val bitrates=formats.filter { it.height>0 }.groupBy { it.height }.mapValues { (_,f) -> (f.maxOfOrNull { it.bitrate.coerceAtLeast(0) } ?: 0)+audio }
             OfflinePlan(c,e,detail,url,helper,tracks,heights,size,manifest?.mediaPlaylist?.durationUs?.div(1000) ?: 0L,bitrates)
-        } catch(t: Throwable) { helper.release(); throw t }
+        } catch(t: Throwable) {
+            helper.release()
+            if(t is TimeoutCancellationException) throw ProviderException("Le délai de préparation du téléchargement est dépassé. Vérifiez le réseau et réessayez.")
+            throw t
+        }
     }
     suspend fun enqueue(plan: OfflinePlan,height: Int,adult: Boolean): String=enqueueMutex.withLock {
         withContext(Dispatchers.Main.immediate) {
@@ -183,7 +187,13 @@ class OfflineStore(val context: Context,private val prefs: Preferences) {
         catch(_:IOException) { file.delete(); "" } finally { ds.close() }
     }
     fun pause(id: String) { manager(); DownloadService.sendSetStopReason(context,FlowDownloadService::class.java,id,1,false) }
-    fun resume(id: String) { manager(); DownloadService.sendSetStopReason(context,FlowDownloadService::class.java,id,0,true); DownloadService.sendResumeDownloads(context,FlowDownloadService::class.java,true) }
+    suspend fun resume(id: String)=withContext(Dispatchers.Main.immediate) {
+        manager()
+        val entry=withContext(Dispatchers.IO) { index.getDownload(id) } ?: throw ProviderException("Préparation interrompue. Annulez cette entrée puis relancez son téléchargement depuis la fiche.")
+        if(entry.state==Download.STATE_FAILED) DownloadService.sendAddDownload(context,FlowDownloadService::class.java,entry.request,true)
+        else DownloadService.sendSetStopReason(context,FlowDownloadService::class.java,id,0,true)
+        DownloadService.sendResumeDownloads(context,FlowDownloadService::class.java,true)
+    }
     suspend fun remove(id: String) = withContext(Dispatchers.Main.immediate) {
         val entry=withContext(Dispatchers.IO) { index.getDownload(id) }
         if(entry==null) { val old=dao.get(id); withContext(Dispatchers.IO) { old?.image?.takeIf { it.startsWith(File(context.filesDir,"offline_posters").absolutePath+File.separator) }?.let { File(it).delete() } }; dao.delete(id) }

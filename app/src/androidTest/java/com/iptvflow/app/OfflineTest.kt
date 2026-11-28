@@ -21,13 +21,17 @@ import java.io.File
 class OfflineTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
-    private val store get()=rule.activity.vm.offline
+    private val store get()=(instrumentation.targetContext.applicationContext as FlowApp).offline
     private fun shell(command: String) { instrumentation.uiAutomation.executeShellCommand(command).use { p -> java.io.FileInputStream(p.fileDescriptor).readBytes() } }
     private fun network() {
         shell("cmd connectivity airplane-mode disable"); shell("settings put global captive_portal_mode 0"); shell("svc wifi enable")
         rule.waitUntil(30000) { Requirements(Requirements.NETWORK).checkRequirements(rule.activity) }
         shell("pm grant com.iptvflow.app android.permission.POST_NOTIFICATIONS")
-        runBlocking { rule.activity.vm.prefs.bool("dl_wifi",false); rule.activity.vm.prefs.bool("dl_delete",false); rule.activity.vm.prefs.bool("dl_next",false) }
+        runBlocking {
+            rule.activity.vm.prefs.bool("dl_wifi",false); rule.activity.vm.prefs.bool("dl_delete",false); rule.activity.vm.prefs.bool("dl_next",false)
+            rule.activity.vm.repo.dao.clearHistory("offline-fixture")
+            rule.activity.vm.repo.dao.clearEpisodes("offline-fixture")
+        }
         rule.waitUntil(10000) { !store.options.value.wifi }
     }
     private fun row(id: String)=runBlocking { store.snapshot().find { it.meta.id==id } }
@@ -39,7 +43,13 @@ class OfflineTest {
         rule.waitUntil(10000) { rule.onAllNodesWithText("Regarder hors connexion").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText("Regarder hors connexion").onFirst().performScrollTo().performClick()
         var decoded=false
-        rule.waitUntil(30000) { rule.runOnUiThread { val p=find(rule.activity.window.decorView)?.player; decoded=p!=null && p.videoSize.width>0 && p.currentPosition>0 }; decoded }
+        try {
+            rule.waitUntil(30000) { rule.runOnUiThread { val p=find(rule.activity.window.decorView)?.player; decoded=p!=null && p.videoSize.width>0 && p.currentPosition>0 }; decoded }
+        } catch(e: Throwable) {
+            var state=""
+            rule.runOnUiThread { val p=find(rule.activity.window.decorView)?.player; state="request=${vm.playback.value?.offlineId}, state=${p?.playbackState}, ready=${p?.playWhenReady}, position=${p?.currentPosition}, duration=${p?.duration}, video=${p?.videoSize}, error=${p?.playerError?.errorCodeName}, vmError=${vm.error.value}" }
+            throw AssertionError("Offline playback failed: $state",e)
+        }
         assertEquals(id,vm.playback.value?.offlineId)
         rule.runOnUiThread { vm.closePlayer() }
         rule.waitForIdle()
@@ -66,15 +76,17 @@ class OfflineTest {
             val persisted=runBlocking(Dispatchers.IO) { DefaultDownloadIndex(StandaloneDatabaseProvider(rule.activity)).getDownload(id)!! }
             assertEquals(1,persisted.stopReason)
             assertTrue(persisted.bytesDownloaded>0)
-            rule.runOnUiThread { store.resume(id) }
+            rule.runOnUiThread { rule.activity.vm.task { store.resume(id) } }
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             waitComplete(id)
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             assertTrue(server.ranges.any { it>0 })
             val meta=row(id)!!.meta
             assertEquals(server.large.size.toLong(),row(id)!!.bytes)
             assertTrue(File(meta.image).exists())
             server.close()
             shell("cmd connectivity airplane-mode enable"); shell("svc wifi disable"); shell("svc data disable")
-            assertFalse(Requirements(Requirements.NETWORK).checkRequirements(rule.activity))
+            rule.waitUntil(10000) { !Requirements(Requirements.NETWORK).checkRequirements(rule.activity) }
             assertOfflinePlayback(id)
             remove(id)
             assertFalse(File(meta.image).exists())
@@ -130,5 +142,54 @@ class OfflineTest {
             rule.runOnUiThread { rule.activity.vm.closePlayer() }
             rule.waitUntil(30000) { runBlocking { store.dao.get(id)==null && store.index.getDownload(id)==null } }
         } finally { server.close(); runBlocking { rule.activity.vm.prefs.bool("dl_delete",false) }; if(id.isNotBlank() && row(id)!=null) remove(id) }
+    }
+    @Test fun startingAuthorisedOfflineEpisodeDownloadsTheNextEpisode() {
+        network()
+        val server=OfflineFixture(instrumentation.context)
+        val account=Account("offline-auto-next","Test suivant",server.url)
+        val c=Content(account.id,"SERIES","auto","fixture","Série autorisée")
+        val episodes=listOf(Episode("1","Premier",1,1,"mp4","","",""),Episode("2","Suivant",1,2,"mp4","","",""))
+        val ids=episodes.map { OfflineJson.id(c,it) }
+        try {
+            runBlocking { rule.activity.vm.repo.dao.putAccount(account); rule.activity.vm.prefs.saveCredentials(account.id,Credentials("fixture_user","fixture_password")) }
+            val plan=runBlocking { store.prepare(c,episodes.first(),Detail(episodes=episodes),server.url+"/sample.mp4") }
+            try { runBlocking { store.enqueue(plan,0,false) } } finally { rule.runOnUiThread { plan.helper.release() } }
+            waitComplete(ids.first())
+            runBlocking { rule.activity.vm.prefs.bool("dl_next",true) }
+            rule.waitUntil(5000) { store.options.value.autoNext }
+            val first=row(ids.first())!!
+            rule.runOnUiThread { rule.activity.vm.playOffline(first,false) }
+            waitComplete(ids.last())
+            assertEquals("2",OfflineJson.episode(row(ids.last())!!.meta.episodeJson)!!.id)
+            rule.runOnUiThread { rule.activity.vm.closePlayer() }; rule.waitForIdle()
+        } finally {
+            runBlocking { rule.activity.vm.prefs.bool("dl_next",false) }
+            rule.runOnUiThread { rule.activity.vm.closePlayer() }; rule.waitForIdle()
+            ids.forEach { if(row(it)!=null) remove(it) }
+            runBlocking { rule.activity.vm.repo.removeAccount(account.id) }
+            server.close()
+        }
+    }
+    @Test fun failedDownloadCanBeRetriedWithoutRecreatingMetadata() {
+        network()
+        val server=OfflineFixture(instrumentation.context)
+        val c=Content("offline-fixture","FILM","retry","fixture","Reprise après erreur")
+        var id=""
+        try {
+            val plan=runBlocking { store.prepare(c,null,Detail(),server.url+"/large.mp4") }
+            server.failLarge=true
+            rule.runOnUiThread { store.manager().minRetryCount=0 }
+            try { id=runBlocking { store.enqueue(plan,0,false) } } finally { rule.runOnUiThread { plan.helper.release() } }
+            rule.waitUntil(30000) { row(id)?.download?.state==Download.STATE_FAILED }
+            val created=row(id)!!.meta.created
+            server.failLarge=false
+            rule.runOnUiThread { rule.activity.vm.task { store.resume(id) } }
+            waitComplete(id)
+            assertEquals(created,row(id)!!.meta.created)
+        } finally {
+            rule.runOnUiThread { store.manager().minRetryCount=3 }
+            if(id.isNotBlank() && row(id)!=null) remove(id)
+            server.close()
+        }
     }
 }

@@ -48,7 +48,7 @@ class OfflineRestartTest {
                 assertEquals(1,persisted.stopReason)
                 assertTrue(persisted.bytesDownloaded>0)
                 assertNotNull(runBlocking { store.dao.get(id) })
-                rule.runOnUiThread { store.resume(id) }
+                rule.runOnUiThread { vm.task { store.resume(id) } }
                 rule.waitUntil(60000) { snapshot(id)?.complete==true }
                 assertTrue(snapshot(id)!!.bytes>state.getLong("bytes",0))
             }

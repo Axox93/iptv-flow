@@ -16,6 +16,7 @@ class OfflineFixture(context: Context): AutoCloseable {
     val ranges=CopyOnWriteArrayList<Long>()
     @Volatile var dropped=false
     @Volatile var interruptOnce=false
+    @Volatile var failLarge=false
     val mp4=context.assets.open("sample.mp4").use { it.readBytes() }
     val segment=context.assets.open("sample.ts").use { it.readBytes() }
     val large=mp4+ByteBuffer.allocate(8).putInt(8*1024*1024).put("free".toByteArray()).array()+ByteArray(8*1024*1024-8)
@@ -27,12 +28,14 @@ class OfflineFixture(context: Context): AutoCloseable {
         while(true) { val h=input.readLine(); if(h.isNullOrEmpty()) break; val index=h.indexOf(':'); if(index>0) headers[h.substring(0,index).lowercase()]=h.substring(index+1).trim() }
         requests.incrementAndGet(); paths.add(path)
         val head=parts.firstOrNull()=="HEAD"
+        if(path=="/large.mp4" && failLarge && !head) { s.getOutputStream().apply { write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); flush() }; return }
         val payload=when {
             path=="/large.mp4" -> large
             path=="/sample.mp4" -> mp4
+            path.endsWith(".mp4") -> mp4
             path=="/poster.png" -> android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6FNEAAAAASUVORK5CYII=",0)
             path=="/master.m3u8" -> "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x180,CODECS=\"avc1.42c01e,mp4a.40.2\"\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,CODECS=\"avc1.42c01e,mp4a.40.2\"\nhigh/index.m3u8\n".toByteArray()
-            path.endsWith("index.m3u8") -> "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:10\n#EXTINF:10.0,\nsegment.ts\n#EXT-X-ENDLIST\n".toByteArray()
+            path.endsWith("index.m3u8") -> "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:3\n#EXTINF:2.458,\nsegment.ts\n#EXT-X-ENDLIST\n".toByteArray()
             path.endsWith("segment.ts") -> segment
             else -> ByteArray(0)
         }
