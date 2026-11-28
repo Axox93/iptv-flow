@@ -205,7 +205,7 @@ import kotlin.math.abs
                 item { FlowButton(if(muted) "Activer le son" else "Couper le son",onClick={ muted=!muted }) }
                 item { FlowButton("Pistes audio",onClick={ TrackSelectionDialogBuilder(context,audioTitle,player,C.TRACK_TYPE_AUDIO).setShowDisableOption(false).build().show() },enabled=hasAudioTracks) }
                 item { FlowButton(listOf("Original","16:9","4:3","Zoom")[aspect],onClick={ aspect=(aspect+1)%4 }) }
-                item { FlowButton("Externe",onClick={ vm.task {
+                if(request.offlineId.isBlank()) item { FlowButton("Externe",onClick={ vm.task {
                     try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url),"video/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); player.pause() }
                     catch(_:android.content.ActivityNotFoundException) { vm.error.value="Installez un lecteur vidéo compatible, par exemple VLC." }
                 } }) }

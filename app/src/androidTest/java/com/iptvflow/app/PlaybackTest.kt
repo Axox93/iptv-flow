@@ -154,9 +154,24 @@ class PlaybackTest {
                 var paused=false
                 rule.waitUntil(5000) { rule.runOnUiThread { paused=!view!!.player!!.playWhenReady && !view!!.player!!.isPlaying }; paused }
                 var position=0L
-                rule.runOnUiThread { position=view!!.player!!.currentPosition }
+                var previousPosition: Long?=null
+                var stableSince=android.os.SystemClock.uptimeMillis()
+                // Pause is asynchronous: allow the playback thread to acknowledge and settle its clock.
+                rule.waitUntil(5000) {
+                    var settled=false
+                    rule.runOnUiThread {
+                        val p=view!!.player!!
+                        val now=android.os.SystemClock.uptimeMillis()
+                        val current=p.currentPosition
+                        val previous=previousPosition
+                        if(previous==null || kotlin.math.abs(current-previous)>10 || p.playWhenReady || p.isPlaying) stableSince=now
+                        previousPosition=current; position=current
+                        settled=!p.playWhenReady && !p.isPlaying && now-stableSince>=200
+                    }
+                    settled
+                }
                 android.os.SystemClock.sleep(300)
-                rule.runOnUiThread { assertTrue("Paused $kind still advances",kotlin.math.abs(position-view!!.player!!.currentPosition)<100) }
+                rule.runOnUiThread { val p=view!!.player!!; assertFalse(p.playWhenReady); assertFalse(p.isPlaying); assertTrue("Paused $kind still advances: $position -> ${p.currentPosition}",kotlin.math.abs(position-p.currentPosition)<20) }
                 tap(button)
                 // This 1.024 s sample loops; resumed progress may wrap below the paused position.
                 try {
