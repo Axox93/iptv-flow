@@ -12,7 +12,9 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour les versions 1.0.x sans désinstallation, télécharger **IPTV-Flow-1.1.0.apk** dans [la version 1.1.0](https://github.com/Axox93/iptv-flow/releases/tag/v1.1.0-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.1.1.apk** dans [la version 1.1.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.1.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+
+Sur Android TV, les champs se traversent avec les flèches sans ouvrir le clavier : appuyer sur **OK** pour saisir, puis sur **Retour** pour reprendre la navigation. Une fiche de film place le focus sur **Regarder** ; une fiche de série le place sur cette action dès que ses épisodes sont disponibles. Pour une série, Regarder lance le premier épisode ; les actions de reprise et la sélection d’un autre épisode restent disponibles.
 
 ## Compiler sur GitHub
 

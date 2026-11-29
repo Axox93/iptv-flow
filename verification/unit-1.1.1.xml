@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.iptvflow.app.GroupFilterTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-11-29T12:19:03.123Z" hostname="runnervm0j63q" time="0.094">
+  <properties/>
+  <testcase name="searchMetacharactersAreLiteral" classname="com.iptvflow.app.GroupFilterTest" time="0.02"/>
+  <testcase name="localOverrideIsReversible" classname="com.iptvflow.app.GroupFilterTest" time="0.034"/>
+  <testcase name="adultDetection" classname="com.iptvflow.app.GroupFilterTest" time="0.001"/>
+  <testcase name="excludeWinsOverInclude" classname="com.iptvflow.app.GroupFilterTest" time="0.0"/>
+  <testcase name="foreignGroupsAreHidden" classname="com.iptvflow.app.GroupFilterTest" time="0.014"/>
+  <testcase name="exclusionWorksWithoutInclusionMode" classname="com.iptvflow.app.GroupFilterTest" time="0.002"/>
+  <testcase name="emptyFilterDoesNotHideEverything" classname="com.iptvflow.app.GroupFilterTest" time="0.001"/>
+  <testcase name="frenchAndMultiAreKept" classname="com.iptvflow.app.GroupFilterTest" time="0.004"/>
+  <testcase name="serverValidation" classname="com.iptvflow.app.GroupFilterTest" time="0.011"/>
+  <testcase name="separatorsAndWhitespace" classname="com.iptvflow.app.GroupFilterTest" time="0.001"/>
+  <testcase name="rulesAreIndependentOfCategory" classname="com.iptvflow.app.GroupFilterTest" time="0.002"/>
+  <testcase name="embeddedCredentialsRejected" classname="com.iptvflow.app.GroupFilterTest" time="0.0"/>
+  <testcase name="accentsAndCaseAreNormalized" classname="com.iptvflow.app.GroupFilterTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

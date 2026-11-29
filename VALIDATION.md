@@ -1,3 +1,24 @@
+# Vérification — IPTV Flow 1.1.1
+
+Date : 29 novembre 2026.
+
+- Compilation GitHub Actions réussie : https://github.com/Axox93/iptv-flow/actions/runs/46261505887 ; commit applicatif `2399c80ab632390d77fa35da079e22224121aaa1`.
+- 13 tests unitaires réussis ; Lint : 0 erreur, 22 avertissements. Rapports dans `verification/unit-1.1.1.xml` et `verification/lint-1.1.1.txt`.
+- 17 tests Android instrumentés réussis en 66,409 secondes sur le dernier APK GitHub signé et installé. Journal : `verification/android-1.1.1.log`.
+- Navigation TV : traversée des champs sans clavier, ouverture par OK, saisie, fermeture avec Retour et navigation dès la première flèche. Le contrôle d’affichage du mot de passe vérifie le texte réellement rendu et le bouton Afficher/Masquer.
+- Films et séries : focus initial sur Regarder, OK lance le film ou le premier épisode, synopsis long pris en charge, aucune reprise de focus après modification des favoris. Navigation D-pad, Retour et parcours tactile/portrait existants conservés.
+- Régression : pause/reprise par appuis tactiles, lecteur plein écran, zapping, décodage, téléchargements MP4 et HLS hors connexion en mode avion, reprise après interruption, suppression des fichiers, automatismes et persistance locale du catalogue.
+
+L’APK distribué conserve le certificat précédent. Les 312 entrées de contenu hors signatures sont identiques à la compilation GitHub ; aucun média de fixture n’est embarqué. Signature et alignement 16 Ko vérifiés. Version 1.1.1, code 5, release non débogable signée pour le développement.
+
+APK GitHub avant signature : SHA-256 `69737f7aeb410cbac7115c5b0a410db6080e9805554b8e0083f3e170e70fa1d9`.
+APK final : SHA-256 `b7b56e361ece2f4057ffb7eaf24dcb7e0b965dfb1055f532cf1cc4c60035e132`.
+Certificat : SHA-256 `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+
+Portée : émulateur tablette Android 15 / API 35, 1280 × 800, avec les composants Compose for TV pour les tests D-pad. Aucun téléviseur, Honor Pad, fournisseur ou stockage externe physique connecté. Les essais distincts avec arrêt complet du processus restent ceux de la version 1.1.0 ci-dessous ; le moteur de téléchargement est inchangé. Aucune transmission d’identifiants vers une page web n’a été ajoutée.
+
+---
+
 # Vérification — IPTV Flow 1.1.0
 
 Date : 28 novembre 2026.

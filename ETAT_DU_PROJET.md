@@ -8,11 +8,11 @@ Cette version est une application native fonctionnelle. Elle n'est pas encore un
 - Conservation des personnalisations après actualisation ; filtres indépendants TV / Films / Séries, nouveaux groupes et masquage réversible.
 - Favoris, historique, progression et informations de séries / épisodes.
 - Chiffrement des identifiants avec Android Keystore et préférences DataStore.
-- Navigation tactile et navigation D-pad avec les composants Compose for TV sur émulateur.
+- Navigation tactile et navigation D-pad avec les composants Compose for TV sur émulateur. Sur TV, clavier uniquement après OK et focus initial sur Regarder dans les fiches de films/séries.
 - Décodage MP4 dans le lecteur Media3, déplacement dans la vidéo, changement de source et traitement des touches de zapping.
 - Icône de lancement vectorielle et bannière Android TV incluses.
 
-La validation locale comprend 13 tests unitaires, 15 tests Android instrumentés et trois phases de contrôle après arrêt du processus. Voir [le rapport détaillé](VALIDATION.md).
+La validation locale comprend 13 tests unitaires, 17 tests Android instrumentés et trois phases de contrôle après arrêt du processus réalisées pour la version 1.1.0. Voir [le rapport détaillé](VALIDATION.md).
 
 ## Implémenté, mais à valider avec un fournisseur et des appareils réels
 
