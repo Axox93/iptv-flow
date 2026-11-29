@@ -11,6 +11,7 @@ class ProviderFixture: AutoCloseable {
     @Volatile var newGroups=false
     @Volatile var failCatalog=false
     @Volatile var requests=0
+    @Volatile var longSynopsis=false
     private val worker=thread(isDaemon=true) { while(!server.isClosed) try { val socket=server.accept(); thread(isDaemon=true) { serve(socket) } } catch(_:Exception) {} }
     private fun serve(socket: Socket) { socket.use { s ->
         val input=s.getInputStream().bufferedReader(); val line=input.readLine().orEmpty(); while(!input.readLine().isNullOrEmpty()) {}
@@ -28,7 +29,7 @@ class ProviderFixture: AutoCloseable {
             action.contains("epg") || action=="get_simple_data_table" -> "200 OK" to """{"epg_listings":[{"title":"Sm91cm5hbA==","description":"RGVzY3JpcHRpb24=","start_timestamp":"1700000000","stop_timestamp":"1700003600","has_archive":1}]}"""
             else -> "404 Not Found" to "{}"
         }
-        val bytes=body.toByteArray(Charsets.UTF_8); s.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
+        val bytes=(if(longSynopsis) body.replace("Synopsis de test","Description détaillée du fournisseur. ".repeat(200)) else body).toByteArray(Charsets.UTF_8); s.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
     } }
     override fun close() { server.close(); worker.interrupt() }
 }

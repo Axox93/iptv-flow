@@ -7,6 +7,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -69,5 +72,57 @@ class NavigationTest {
         rule.onNodeWithText("‹").performSemanticsAction(SemanticsActions.RequestFocus)
         rule.onNodeWithText("‹").performKeyInput { pressKey(Key.DirectionCenter) }
         rule.waitUntil(5000) { rule.activity.vm.screen.value=="catalog" }
+    }
+
+    @Test fun remoteFieldsRequireOkToOpenKeyboard() {
+        rule.runOnUiThread { rule.activity.setContent { FlowRoot(rule.activity.vm,true,false) } }
+        fun imeVisible()=ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true
+        rule.runOnUiThread { WindowInsetsControllerCompat(rule.activity.window,rule.activity.window.decorView).hide(WindowInsetsCompat.Type.ime()) }
+        rule.waitUntil(5000) { !imeVisible() }
+        val name=rule.onNodeWithText("Nom de l’abonnement")
+        name.performSemanticsAction(SemanticsActions.RequestFocus)
+        name.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        rule.onNodeWithText("Adresse du serveur").assertIsFocused()
+        rule.waitForIdle()
+        assertFalse("Traversing a field must not open the keyboard",imeVisible())
+        rule.onNodeWithText("Adresse du serveur").performKeyInput { pressKey(Key.DirectionCenter) }
+        rule.waitUntil(5000) { imeVisible() }
+        rule.onNodeWithText("Adresse du serveur").performTextInput("https://example.test")
+        rule.onNodeWithText("Adresse du serveur").assertTextContains("https://example.test")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.waitUntil(5000) { !imeVisible() }
+        rule.onNodeWithText("Adresse du serveur").performKeyInput { pressKey(Key.DirectionDown) }
+        rule.onNodeWithText("Identifiant").assertIsFocused()
+        rule.onNodeWithText("Mot de passe").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        assertFalse("Password focus must not open the keyboard",imeVisible())
+        rule.onNodeWithText("Mot de passe").performKeyInput { pressKey(Key.DirectionCenter) }
+        rule.waitUntil(5000) { imeVisible() }
+    }
+
+    @Test fun remoteMovieAndSeriesFocusWatchAndOkStartsPlayback() {
+        provider.longSynopsis=true
+        runBlocking { val a=rule.activity.vm.repo.login("Test lecture TV",provider.url,"test_user","test_secret_827"); rule.activity.vm.repo.refresh(a) }
+        rule.waitUntil(10000) { rule.activity.vm.account.value!=null }
+        rule.runOnUiThread { rule.activity.setContent { FlowRoot(rule.activity.vm,true,false) } }
+        for((kind,title) in listOf(Kind.FILM to "Film français",Kind.SERIES to "Série française")) {
+            rule.runOnUiThread { rule.activity.vm.open(kind) }
+            rule.waitUntil(10000) { rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(title).performClick()
+            rule.waitUntil(10000) { !rule.activity.vm.detailBusy.value && rule.activity.vm.detail.value!=null }
+            rule.waitUntil(5000) { rule.onAllNodesWithText("Regarder").filter(isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("‹").assertIsNotFocused()
+            rule.onNodeWithText("‹").performSemanticsAction(SemanticsActions.RequestFocus)
+            val selected=rule.activity.vm.selected.value!!
+            rule.runOnUiThread { rule.activity.vm.toggleFavorite(selected) }
+            rule.waitUntil(5000) { rule.activity.vm.watches.value.any { it.id==selected.id && it.kind==selected.kind && it.favorite } }
+            rule.onNodeWithText("‹").assertIsFocused()
+            rule.onNodeWithText("Regarder").performSemanticsAction(SemanticsActions.RequestFocus)
+            rule.onNodeWithText("Regarder").performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(5000) { rule.activity.vm.playback.value!=null }
+            assertEquals(kind.name,rule.activity.vm.playback.value!!.content.kind)
+            if(kind==Kind.SERIES) assertEquals("101",rule.activity.vm.playback.value!!.episode?.id)
+            rule.runOnUiThread { rule.activity.vm.closePlayer(); rule.activity.vm.error.value=null }
+        }
     }
 }

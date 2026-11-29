@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -103,8 +105,22 @@ import java.util.*
     var downloadSelection by remember(item.id) { mutableStateOf(emptySet<String>()) }
     val downloadBusy by vm.downloadBusy.collectAsStateWithLifecycle()
     val context=LocalContext.current
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        item {
+    val tv=LocalTv.current
+    val playFocus=remember(item.account,item.kind,item.id) { FocusRequester() }
+    var playFocused by remember(item.account,item.kind,item.id) { mutableStateOf(false) }
+    val firstEpisode=d.episodes.minWithOrNull(compareBy<Episode> { it.season }.thenBy { it.number })
+    val canPlay=item.kind=="FILM" || firstEpisode!=null
+    val readyToFocus=canPlay && (item.kind=="FILM" || !busy)
+    val listState=rememberLazyListState()
+    LaunchedEffect(tv,readyToFocus,busy,item.account,item.kind,item.id) {
+        if(tv && readyToFocus && !playFocused) {
+            withFrameNanos { }
+            // Long provider synopses can otherwise keep the action outside the composed items.
+            if(listState.layoutInfo.visibleItemsInfo.none { it.key=="detail_actions" }) listState.scrollToItem(if(busy) 2 else 1)
+        }
+    }
+    LazyColumn(state=listState,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        item(key="detail_info") {
             Box(Modifier.fillMaxWidth().heightIn(min=200.dp)) {
                 if(d.backdrop.isNotEmpty()) AsyncImage(d.backdrop,null,Modifier.matchParentSize().alpha(0.28f),contentScale=ContentScale.Crop)
                 Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(20.dp)) {
@@ -117,10 +133,18 @@ import java.util.*
                 }
             }
         }
-        if(busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        item {
+        if(busy) item(key="detail_loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        item(key="detail_actions") {
             LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(item.kind=="FILM") item { FlowButton("Regarder",{ vm.play(item) },accent=true) }
+                item {
+                    FlowButton("Regarder",{ vm.play(item,firstEpisode) },Modifier.focusRequester(playFocus),accent=true,enabled=canPlay)
+                    LaunchedEffect(tv,readyToFocus,item.account,item.kind,item.id) {
+                        if(tv && readyToFocus && !playFocused) {
+                            withFrameNanos { }
+                            playFocused=playFocus.requestFocus()
+                        }
+                    }
+                }
                 if(item.kind=="FILM") item { FlowButton("Télécharger",{ vm.prepareDownload(item) },enabled=!downloadBusy) }
                 if(watch!=null && watch.position>0 && !watch.watched) item { FlowButton("Reprendre la lecture",{ vm.play(item,resume=true) },accent=true) }
                 item { FlowButton(if(watch?.favorite==true) "Retirer des favoris" else "Ajouter aux favoris",{ vm.toggleFavorite(item) }) }
@@ -219,7 +243,7 @@ import java.util.*
 }
 @Composable fun PinDialog(title: String,onDismiss: ()->Unit,onConfirm: (String)->Unit) {
     var pin by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest=onDismiss,title={ Text(tr(title)) },text={ OutlinedTextField(pin,{ pin=it.filter(Char::isDigit).take(8) },label={ Text(tr("Code PIN (4 à 8 chiffres)")) },visualTransformation=PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true) },confirmButton={ FlowButton("Valider",{ onConfirm(pin) },enabled=pin.length>=4) },dismissButton={ FlowButton("Annuler",onDismiss) })
+    AlertDialog(onDismissRequest=onDismiss,title={ Text(tr(title)) },text={ FlowTextField(pin,{ pin=it.filter(Char::isDigit).take(8) },label={ Text(tr("Code PIN (4 à 8 chiffres)")) },visualTransformation=PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true) },confirmButton={ FlowButton("Valider",{ onConfirm(pin) },enabled=pin.length>=4) },dismissButton={ FlowButton("Annuler",onDismiss) })
 }
 
 @Composable fun SettingsScreen(vm: FlowViewModel) {

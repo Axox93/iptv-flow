@@ -29,6 +29,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.InputMode
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import java.text.SimpleDateFormat
@@ -143,7 +145,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
             Field(name,{ name=it },"Nom de l’abonnement")
             Field(server,{ server=it },"Adresse du serveur",placeholder="https://serveur:port")
             Field(user,{ user=it },"Identifiant")
-            OutlinedTextField(password,{ password=it },Modifier.fillMaxWidth(),label={ Text(tr("Mot de passe")) },singleLine=true,visualTransformation=if(show) VisualTransformation.None else PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=KeyboardType.Password),trailingIcon={ IconButton(onClick={ show=!show }) { Icon(if(show) FlowIcons.VisibilityOff else FlowIcons.Visibility,tr("Afficher le mot de passe")) } },shape=RoundedCornerShape(12.dp))
+            FlowTextField(password,{ password=it },Modifier.fillMaxWidth(),label={ Text(tr("Mot de passe")) },singleLine=true,visualTransformation=if(show) VisualTransformation.None else PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),trailingIcon={ IconButton(onClick={ show=!show }) { Icon(if(show) FlowIcons.VisibilityOff else FlowIcons.Visibility,tr("Afficher le mot de passe")) } },shape=RoundedCornerShape(12.dp))
             FlowButton(if(busy) "Connexion en cours…" else "Se connecter",{ vm.login(name,server,user,password); password="" },Modifier.fillMaxWidth(),accent=true,enabled=!busy && listOf(name,server,user,password).all { it.isNotBlank() })
             if(server.trim().startsWith("http://")) Text(tr("Ce serveur utilise HTTP : les échanges réseau ne sont pas chiffrés."),fontSize=12.sp)
             Text(tr("IPTV Flow ne fournit aucun abonnement ni contenu. Connectez uniquement vos contenus autorisés."),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,7 +155,46 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
     }
 }
 @Composable fun Field(value: String,onChange: (String)->Unit,label: String,modifier: Modifier=Modifier,placeholder: String="") {
-    OutlinedTextField(value,onChange,modifier.fillMaxWidth(),label={ Text(tr(label)) },placeholder={ Text(placeholder) },singleLine=true,shape=RoundedCornerShape(12.dp))
+    FlowTextField(value,onChange,modifier.fillMaxWidth(),label={ Text(tr(label)) },placeholder={ Text(placeholder) })
+}
+
+// D-pad focus alone must not start an IME session. OK explicitly activates editing.
+@Composable fun FlowTextField(
+    value: String,onChange: (String)->Unit,modifier: Modifier=Modifier,
+    label: @Composable ()->Unit,placeholder: (@Composable ()->Unit)?=null,
+    singleLine: Boolean=true,visualTransformation: VisualTransformation=VisualTransformation.None,
+    keyboardOptions: KeyboardOptions=KeyboardOptions.Default,
+    trailingIcon: (@Composable ()->Unit)?=null,shape: Shape=RoundedCornerShape(12.dp)
+) {
+    val tv=LocalTv.current
+    var editing by remember { mutableStateOf(false) }
+    var keyboardWasVisible by remember { mutableStateOf(false) }
+    val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
+    val keyboard=LocalSoftwareKeyboardController.current
+    val focus=LocalFocusManager.current
+    LaunchedEffect(imeVisible,tv) {
+        if(tv) {
+            if(!imeVisible && keyboardWasVisible) editing=false
+            keyboardWasVisible=imeVisible
+        }
+    }
+    BackHandler(enabled=tv && editing) { editing=false; keyboard?.hide() }
+    LaunchedEffect(editing,tv) {
+        if(tv && editing) { withFrameNanos { }; keyboard?.show() }
+    }
+    OutlinedTextField(value,onChange,modifier.onFocusChanged { if(!it.isFocused) editing=false }
+        .onPreviewKeyEvent { event ->
+            if(!tv) false
+            else if(event.key==Key.DirectionCenter || event.key==Key.Enter || event.key==Key.NumPadEnter) {
+                if(event.type==KeyEventType.KeyUp) { editing=true; keyboard?.show() }
+                true
+            } else if(!editing && event.type==KeyEventType.KeyDown && (event.key==Key.DirectionDown || event.key==Key.DirectionUp)) {
+                focus.moveFocus(if(event.key==Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
+                true
+            } else false
+        },label=label,placeholder=placeholder,singleLine=singleLine,
+        readOnly=tv && !editing,visualTransformation=visualTransformation,
+        keyboardOptions=keyboardOptions,trailingIcon=trailingIcon,shape=shape)
 }
 
 @Composable fun HomeScreen(vm: FlowViewModel) {
