@@ -31,6 +31,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.InputMode
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.input.key.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import java.text.SimpleDateFormat
@@ -172,6 +174,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
     val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=LocalFocusManager.current
+    val view=LocalView.current
     LaunchedEffect(imeVisible,tv) {
         if(tv) {
             if(!imeVisible && keyboardWasVisible) editing=false
@@ -188,7 +191,10 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
             else if(event.key==Key.DirectionCenter || event.key==Key.Enter || event.key==Key.NumPadEnter) {
                 if(event.type==KeyEventType.KeyUp) { editing=true; keyboard?.show() }
                 true
-            } else if(!editing && event.type==KeyEventType.KeyDown && (event.key==Key.DirectionDown || event.key==Key.DirectionUp)) {
+            } else if(event.type==KeyEventType.KeyDown && (event.key==Key.DirectionDown || event.key==Key.DirectionUp) &&
+                (!editing || ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime())!=true)) {
+                // Root insets update before Compose's animated insets when Back dismisses the IME.
+                editing=false
                 focus.moveFocus(if(event.key==Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
                 true
             } else false

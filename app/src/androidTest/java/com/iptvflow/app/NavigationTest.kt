@@ -91,7 +91,7 @@ class NavigationTest {
         rule.onNodeWithText("Adresse du serveur").assertTextContains("https://example.test")
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         rule.waitUntil(5000) { !imeVisible() }
-        rule.onNodeWithText("Adresse du serveur").performKeyInput { pressKey(Key.DirectionDown) }
+        rule.onNodeWithText("Adresse du serveur").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         rule.onNodeWithText("Identifiant").assertIsFocused()
         rule.onNodeWithText("Mot de passe").performSemanticsAction(SemanticsActions.RequestFocus)
         rule.waitForIdle()
