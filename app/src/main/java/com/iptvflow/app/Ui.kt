@@ -170,6 +170,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
 ) {
     val tv=LocalTv.current
     var editing by remember { mutableStateOf(false) }
+    var fieldFocused by remember { mutableStateOf(false) }
     var keyboardWasVisible by remember { mutableStateOf(false) }
     val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
     val keyboard=LocalSoftwareKeyboardController.current
@@ -185,9 +186,9 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
     LaunchedEffect(editing,tv) {
         if(tv && editing) { withFrameNanos { }; keyboard?.show() }
     }
-    OutlinedTextField(value,onChange,modifier.onFocusChanged { if(!it.isFocused) editing=false }
+    OutlinedTextField(value,onChange,modifier.onFocusChanged { fieldFocused=it.isFocused; if(!it.isFocused) editing=false }
         .onPreviewKeyEvent { event ->
-            if(!tv) false
+            if(!tv || !fieldFocused) false
             else if(event.key==Key.DirectionCenter || event.key==Key.Enter || event.key==Key.NumPadEnter) {
                 if(event.type==KeyEventType.KeyUp) { editing=true; keyboard?.show() }
                 true

@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.ViewCompat
@@ -98,6 +99,13 @@ class NavigationTest {
         assertFalse("Password focus must not open the keyboard",imeVisible())
         rule.onNodeWithText("Mot de passe").performKeyInput { pressKey(Key.DirectionCenter) }
         rule.waitUntil(5000) { imeVisible() }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.waitUntil(5000) { !imeVisible() }
+        rule.onNodeWithText("Mot de passe").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        rule.onNodeWithContentDescription("Afficher le mot de passe").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.onNodeWithContentDescription("Afficher le mot de passe").performKeyInput { pressKey(Key.DirectionCenter) }
+        rule.onNodeWithText("Mot de passe").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Password))
+        assertFalse("Password visibility is a separate action, not text entry",imeVisible())
     }
 
     @Test fun remoteMovieAndSeriesFocusWatchAndOkStartsPlayback() {
