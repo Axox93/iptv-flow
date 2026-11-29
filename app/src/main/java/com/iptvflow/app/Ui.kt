@@ -138,6 +138,7 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
     var password by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val tv=LocalTv.current
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
         Column(Modifier.widthIn(max=520.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Icon(FlowIcons.LiveTv,null,tint=Electric,modifier=Modifier.size(60.dp))
@@ -147,7 +148,11 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.then(Modifier.semant
             Field(name,{ name=it },"Nom de l’abonnement")
             Field(server,{ server=it },"Adresse du serveur",placeholder="https://serveur:port")
             Field(user,{ user=it },"Identifiant")
-            FlowTextField(password,{ password=it },Modifier.fillMaxWidth(),label={ Text(tr("Mot de passe")) },singleLine=true,visualTransformation=if(show) VisualTransformation.None else PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),trailingIcon={ IconButton(onClick={ show=!show }) { Icon(if(show) FlowIcons.VisibilityOff else FlowIcons.Visibility,tr("Afficher le mot de passe")) } },shape=RoundedCornerShape(12.dp))
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FlowTextField(password,{ password=it },if(tv) Modifier.weight(1f) else Modifier.fillMaxWidth(),label={ Text(tr("Mot de passe")) },singleLine=true,visualTransformation=if(show) VisualTransformation.None else PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),trailingIcon=if(tv) null else ({ IconButton(onClick={ show=!show }) { Icon(if(show) FlowIcons.VisibilityOff else FlowIcons.Visibility,tr("Afficher le mot de passe")) } }),shape=RoundedCornerShape(12.dp))
+                // A sibling TV button avoids the text field's internal D-pad handler consuming OK.
+                if(tv) FlowButton(if(show) "Masquer" else "Afficher",{ show=!show },Modifier.semanticsLabel(tr("Afficher le mot de passe")))
+            }
             FlowButton(if(busy) "Connexion en cours…" else "Se connecter",{ vm.login(name,server,user,password); password="" },Modifier.fillMaxWidth(),accent=true,enabled=!busy && listOf(name,server,user,password).all { it.isNotBlank() })
             if(server.trim().startsWith("http://")) Text(tr("Ce serveur utilise HTTP : les échanges réseau ne sont pas chiffrés."),fontSize=12.sp)
             Text(tr("IPTV Flow ne fournit aucun abonnement ni contenu. Connectez uniquement vos contenus autorisés."),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
