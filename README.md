@@ -12,7 +12,17 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.1.1.apk** dans [la version 1.1.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.1.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.2.0.apk** dans [la version 1.2.0](https://github.com/Axox93/iptv-flow/releases/tag/v1.2.0-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+
+## Actualisation du catalogue
+
+Le bouton d’actualisation en haut de l’écran, ou **Réglages → Actualiser maintenant**, propose **Tout le catalogue**, **TV uniquement**, **Films uniquement** et **Séries uniquement**. Choisir une seule catégorie évite les appels réseau des deux autres. Les contenus déjà enregistrés restent consultables pendant le téléchargement. Aucune actualisation complète n’est déclenchée simplement en ouvrant l’application.
+
+La synchronisation locale ajoute, modifie et retire uniquement les contenus concernés. L’index de recherche conserve ses lignes inchangées ; seuls les ajouts, suppressions et changements de titre nécessitent une réindexation. Les règles, noms locaux, ordre des groupes, favoris et progressions sont conservés. Une erreur pendant la récupération ne remplace pas le catalogue existant. Une liste vide valide signifie en revanche que le fournisseur a retiré les contenus de cette catégorie.
+
+Une progression indique la récupération puis l’enregistrement. Le bilan affiche le nombre de contenus ajoutés, modifiés et supprimés, ainsi que le temps de récupération (authentification, réseau et décodage du catalogue) et le temps de traitement/stockage local. Ce bilan se ferme avec **Fermer**. La date d’actualisation de l’abonnement correspond à la dernière actualisation complète réussie.
+
+Le fournisseur peut encore imposer le transfert complet de chaque catégorie sélectionnée : cette version utilise ses endpoints Xtream habituels, sans prétendre recevoir uniquement les nouveautés. Le premier import reste complet. Masquer un groupe réduit l’affichage, pas les données reçues. Le réglage automatique existant reste disponible, avec 24 h par défaut.
 
 Sur Android TV, les champs se traversent avec les flèches sans ouvrir le clavier : appuyer sur **OK** pour saisir, puis sur **Retour** pour reprendre la navigation. Une fiche de film place le focus sur **Regarder** ; une fiche de série le place sur cette action dès que ses épisodes sont disponibles. Pour une série, Regarder lance le premier épisode ; les actions de reprise et la sélection d’un autre épisode restent disponibles.
 

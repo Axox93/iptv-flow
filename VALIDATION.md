@@ -1,3 +1,31 @@
+# Vérification — IPTV Flow 1.2.0
+
+Date : 1er décembre 2026.
+
+- Compilation GitHub réussie : https://github.com/Axox93/iptv-flow/actions/runs/46665392538 ; commit applicatif `b707a5d32e5df86a95bfe8a6ad7f9f0eb589fe76`.
+- 13 tests unitaires ; Lint : 0 erreur, 22 avertissements. Rapports : `verification/unit-1.2.0.xml`, `verification/lint-1.2.0.txt`.
+- 20 tests Android instrumentés réussis en 105,764 secondes sur l’APK final GitHub signé. Journal : `verification/android-1.2.0.log`.
+
+Un catalogue de 6 000 films, plus les chaînes et la série de fixture, est importé puis actualisé sans changement. Des triggers SQLite auditent INSERT, UPDATE et DELETE sur Content, Group et content_search : **zéro écriture** dans ces trois tables à la seconde actualisation. La recherche fonctionne toujours sur le dernier film.
+
+Sur cet émulateur : stockage du premier import **2 043 ms** ; traitement/stockage de l’actualisation inchangée **37 ms** ; récupération de cette seconde actualisation **147 ms**. Journal : `verification/catalog-benchmark-1.2.0.log`. Serveur HTTP local de test, comparaison premier import/actualisation inchangée : aucune mesure comparative avec l’ancienne version ni promesse de vitesse sur fournisseur ou TV physique.
+
+L’actualisation Films seule effectue uniquement l’authentification, get_vod_categories et get_vod_streams. Ajout, renommage, suppression et catégorie vide valide sont vérifiés, ainsi que l’absence des vieux titres dans l’index. TV, Séries, favoris, progression et noms locaux des groupes restent intacts. La date de dernière actualisation complète ne change pas pour une opération partielle.
+
+À la télécommande, le test choisit Séries uniquement avec OK et bloque volontairement le serveur. Pendant cette attente, Films s’ouvre et affiche le catalogue en cache. Après déblocage, le bilan apparaît. Les autres catégories n’ont reçu aucun appel réseau. Les tests existants de panne fournisseur, filtrage, navigation TV/tactile, lecture/pause, plein écran et téléchargements MP4/HLS hors connexion passent aussi.
+
+Toutes les catégories sélectionnées sont récupérées avant une transaction atomique. Seules les lignes ajoutées/modifiées/retirées sont écrites. L’index FTS ne change que pour les ajouts, suppressions et titres modifiés. Le modèle Room et la version de schéma restent inchangés. Le premier import et les transferts réseau des catégories choisies restent complets avec les endpoints Xtream utilisés.
+
+Version 1.2.0, code 6, release non débogable signée pour le développement. Les 312 entrées hors signatures sont identiques au binaire GitHub. Aucun média de fixture embarqué ; signature et alignement 16 Ko vérifiés.
+
+APK GitHub avant signature : SHA-256 `b57da5cbe711c680eec3c4f06b83f4a3b6e2794aba96abd91d972cc430db59ca`.
+APK final : SHA-256 `6c842481338349dfc0b2f3eda7326a4a4a895e5f24da3fd1699326781a9be570`.
+Certificat : SHA-256 `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+
+Tests sur émulateur tablette Android 15 / API 35, 1280 × 800, avec les composants Compose for TV. Aucun téléviseur, Honor Pad ou fournisseur réel connecté. Les tests séparés d’arrêt complet du processus restent ceux de la version 1.1.0 ; le moteur de téléchargement est inchangé.
+
+---
+
 # Vérification — IPTV Flow 1.1.1
 
 Date : 29 novembre 2026.

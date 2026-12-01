@@ -50,7 +50,8 @@ class RepositoryTest {
     }
     @Test fun unchangedLargeCatalogDoesNotRewriteContentGroupsOrSearchIndex() = runBlocking {
         provider.vodOverride=(1..6000).joinToString(",","[","]") { """{"stream_id":$it,"category_id":"1","name":"Film numéro $it"}""" }
-        val a=login()
+        val a=repo.login("Test volume",provider.url,"test_user","test_secret_827").also { account=it }
+        val initial=repo.refresh(a)
         val sql=repo.db.openHelper.writableDatabase
         sql.execSQL("CREATE TABLE refresh_audit (writes INTEGER NOT NULL)")
         for(table in listOf("Content","Group","content_search")) for(op in listOf("INSERT","UPDATE","DELETE")) {
@@ -58,6 +59,7 @@ class RepositoryTest {
         }
         try {
             val result=repo.refresh(a)
+            android.util.Log.i("FlowRefreshBenchmark","6000 films : stockage initial=${initial.storageMs} ms ; inchangé=${result.storageMs} ms ; réseau=${result.networkMs} ms")
             assertEquals(0,result.added); assertEquals(0,result.changed); assertEquals(0,result.removed)
             sql.query("SELECT COUNT(*) FROM refresh_audit").use { assertTrue(it.moveToFirst()); assertEquals("Unchanged catalogue must produce no table writes",0,it.getInt(0)) }
             assertEquals(6000,repo.dao.catalog(a.id,"FILM").size)

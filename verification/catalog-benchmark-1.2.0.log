@@ -1,0 +1,2 @@
+--------- beginning of main
+12-01 14:23:48.526  2832  2846 I FlowRefreshBenchmark: 6000 films : stockage initial=2043 ms ; inchangé=37 ms ; réseau=147 ms
