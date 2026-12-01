@@ -48,6 +48,51 @@ class RepositoryTest {
         assertEquals("Mon groupe",repo.dao.groupRows(a.id,"TV").first().first().name)
         repo.prefs.setPin("1234"); assertTrue(repo.prefs.checkPin("1234")); assertFalse(repo.prefs.checkPin("9999"))
     }
+    @Test fun unchangedLargeCatalogDoesNotRewriteContentGroupsOrSearchIndex() = runBlocking {
+        provider.vodOverride=(1..6000).joinToString(",","[","]") { """{"stream_id":$it,"category_id":"1","name":"Film numéro $it"}""" }
+        val a=login()
+        val sql=repo.db.openHelper.writableDatabase
+        sql.execSQL("CREATE TABLE refresh_audit (writes INTEGER NOT NULL)")
+        for(table in listOf("Content","Group","content_search")) for(op in listOf("INSERT","UPDATE","DELETE")) {
+            sql.execSQL("CREATE TRIGGER audit_${table}_$op AFTER $op ON `$table` BEGIN INSERT INTO refresh_audit VALUES (1); END")
+        }
+        try {
+            val result=repo.refresh(a)
+            assertEquals(0,result.added); assertEquals(0,result.changed); assertEquals(0,result.removed)
+            sql.query("SELECT COUNT(*) FROM refresh_audit").use { assertTrue(it.moveToFirst()); assertEquals("Unchanged catalogue must produce no table writes",0,it.getInt(0)) }
+            assertEquals(6000,repo.dao.catalog(a.id,"FILM").size)
+            assertTrue(repo.dao.indexedSearch(a.id,"\"numéro\" \"5999\"").any { it.id=="5999" })
+        } finally {
+            for(table in listOf("Content","Group","content_search")) for(op in listOf("INSERT","UPDATE","DELETE")) sql.execSQL("DROP TRIGGER audit_${table}_$op")
+            sql.execSQL("DROP TABLE refresh_audit")
+        }
+    }
+
+    @Test fun selectedRefreshUpdatesDeletesAndIndexesOnlyRequestedCategory() = runBlocking {
+        val a=login()
+        val fullUpdated=repo.dao.accountList().first { it.id==a.id }.updated
+        val film=repo.dao.content(a.id,"FILM","10")!!
+        repo.favorite(film); repo.record(PlayRequest(film),20_000,60_000)
+        repo.setGroup(a.id,"FILM","1") { it.copy(alias="Mon cinéma",pinned=true,rank=9) }
+        provider.actions.clear()
+        provider.vodOverride="""[{"stream_id":10,"category_id":"1","name":"Titre changé","container_extension":"mp4","added":100,"rating":"8.2"},{"stream_id":30,"category_id":"1","name":"Film nouveau"}]"""
+        val report=repo.refresh(a,setOf(Kind.FILM))
+        assertEquals(1,report.added); assertEquals(1,report.changed); assertEquals(1,report.removed)
+        assertEquals(setOf("","get_vod_categories","get_vod_streams"),provider.actions.toSet())
+        assertEquals(fullUpdated,repo.dao.accountList().first { it.id==a.id }.updated)
+        assertNull(repo.dao.content(a.id,"FILM","20")); assertNotNull(repo.dao.content(a.id,"TV","1")); assertNotNull(repo.dao.content(a.id,"SERIES","100"))
+        assertTrue(repo.dao.indexedSearch(a.id,"\"changé\"").any { it.id=="10" })
+        assertTrue(repo.dao.indexedSearch(a.id,"\"franç*\"").none { it.kind=="FILM" })
+        assertTrue(repo.dao.indexedSearch(a.id,"\"English\" \"movie\"").isEmpty())
+        assertEquals("Mon cinéma",repo.dao.groupRows(a.id,"FILM").first().first().name)
+        assertTrue(repo.dao.watch(a.id,"FILM","10")!!.favorite); assertEquals(20_000L,repo.dao.watch(a.id,"FILM","10")!!.position)
+        provider.vodOverride="[]"
+        assertEquals(2,repo.refresh(a,setOf(Kind.FILM)).removed)
+        assertTrue(repo.dao.catalog(a.id,"FILM").isEmpty())
+        assertTrue(repo.dao.indexedSearch(a.id,"\"changé\"").isEmpty())
+        assertNotNull(repo.dao.content(a.id,"TV","1"))
+    }
+
     @Test fun detailsEpgProgressAndStreamConstruction() = runBlocking {
         val a=login(); val cred=repo.prefs.credentials(a.id)
         val series=repo.dao.content(a.id,"SERIES","100")!!

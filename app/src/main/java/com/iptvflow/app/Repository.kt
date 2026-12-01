@@ -13,6 +13,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import android.os.SystemClock
+
+data class RefreshReport(val added: Int,val changed: Int,val removed: Int,val networkMs: Long,val storageMs: Long) {
+    fun summary(): String = "Catalogue à jour : $added ajout(s), $changed modification(s), $removed suppression(s). Réseau : ${seconds(networkMs)} s · Stockage : ${seconds(storageMs)} s"
+    private fun seconds(ms: Long)=String.format(java.util.Locale.FRANCE,"%.1f",ms/1000.0)
+}
 
 class FlowApp: Application() {
     val database by lazy { Room.databaseBuilder(this,FlowDatabase::class.java,"iptv_flow.db").build() }
@@ -46,30 +52,59 @@ class Repository(val db: FlowDatabase,val prefs: Preferences) {
         prefs.active(account.id)
         return account
     }
-    suspend fun refresh(account: Account,progress: (String)->Unit = {}) = catalogMutex.withLock {
+    suspend fun refresh(account: Account,kinds: Set<Kind> = Kind.entries.toSet(),progress: (String)->Unit = {}): RefreshReport = catalogMutex.withLock {
+        require(kinds.isNotEmpty()) { "Sélectionnez une catégorie à actualiser." }
+        // Parsing, comparisons and index preparation must never occupy the UI thread.
+        withContext(Dispatchers.IO) {
+        val networkStart=SystemClock.elapsedRealtime()
         val credentials=prefs.credentials(account.id)
+        progress("Vérification de l’abonnement…")
         api.authenticate(account,credentials)
-        val data=coroutineScope { Kind.entries.map { k -> async {
+        val data=coroutineScope { Kind.entries.filter { it in kinds }.map { k -> async {
             progress("Récupération : ${k.label}")
+            // Keep at most three simultaneous category requests, as before.
             val groups=api.groups(account,credentials,k)
             val content=api.catalog(account,credentials,k)
+            progress("${k.label} : ${content.size} contenus reçus")
             Triple(k,groups,content)
         } }.awaitAll() }
+        val networkMs=SystemClock.elapsedRealtime()-networkStart
+        val storageStart=SystemClock.elapsedRealtime()
+        var added=0; var changed=0; var removed=0
+        // Download all selected categories before committing: any server error keeps the old catalogue.
         db.withTransaction {
-            for((k,groups,content) in data) {
+            for((index,entry) in data.withIndex()) {
+                val (k,groups,content)=entry
+                progress("Enregistrement : ${k.label} (${index+1}/${data.size}) · ${content.size} contenus")
                 val prefs=dao.prefs(account.id,k.name).associateBy { it.id }
                 val rule=dao.rule(account.id,k.name) ?: GroupRule(account.id,k.name)
+                val previousGroups=dao.groups(account.id,k.name).associateBy { it.id }
                 val all=groups.toMutableList()
                 val missing=content.map { it.category }.toSet()-groups.map { it.id }.toSet()
                 all+=missing.map { Group(account.id,k.name,it,"Sans groupe ($it)") }
-                dao.deleteGroups(account.id,k.name)
-                dao.putGroups(all.map { it.copy(visible=GroupFilter.visible(it.name,rule,prefs[it.id]?.shown)) })
-                dao.deleteContent(account.id,k.name)
-                content.chunked(500).forEach { dao.putContent(it) }
+                val nextGroups=all.map { it.copy(visible=GroupFilter.visible(it.name,rule,prefs[it.id]?.shown)) }
+                val groupIds=nextGroups.mapTo(HashSet()) { it.id }
+                (previousGroups.keys-groupIds).toList().chunked(400).forEach { dao.deleteGroupIds(account.id,k.name,it) }
+                nextGroups.filter { previousGroups[it.id]!=it }.chunked(400).forEach { dao.putGroups(it) }
+                val previous=dao.catalog(account.id,k.name).associateBy { it.id }
+                val nextIds=content.mapTo(HashSet()) { it.id }
+                val deleted=(previous.keys-nextIds).toList()
+                val updates=content.filter { previous[it.id]!=it }
+                added+=updates.count { it.id !in previous }
+                changed+=updates.count { it.id in previous }
+                removed+=deleted.size
+                deleted.chunked(400).forEach { dao.deleteContentIds(account.id,k.name,it) }
+                updates.chunked(400).forEach { dao.putContent(it) }
+                // Only additions, removals and changed titles affect the FTS index.
+                val titles=updates.filter { previous[it.id]?.title!=it.title }
+                val prefix="${account.id}:${k.name}:"
+                (deleted+titles.map { it.id }).map { prefix+it }.chunked(400).forEach { dao.deleteSearchKeys(it) }
+                titles.map { ContentSearch(key=prefix+it.id,title=it.title) }.chunked(400).forEach { dao.putSearch(it) }
             }
-            dao.clearIndex(account.id+":")
-            data.flatMap { it.third }.map { ContentSearch(key="${it.account}:${it.kind}:${it.id}",title=it.title) }.chunked(500).forEach { dao.putSearch(it) }
-            dao.putAccount(account.copy(updated=System.currentTimeMillis()))
+            // Preserve edits to account metadata while a network request is in flight.
+            if(kinds==Kind.entries.toSet()) dao.accountList().find { it.id==account.id }?.let { dao.putAccount(it.copy(updated=System.currentTimeMillis())) }
+        }
+        RefreshReport(added,changed,removed,networkMs,SystemClock.elapsedRealtime()-storageStart).also { progress(it.summary()) }
         }
     }
     suspend fun recalc(a: String,k: String) {

@@ -65,6 +65,8 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
     val error by vm.error.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
+    val refreshSummary by vm.refreshSummary.collectAsStateWithLifecycle()
+    val refreshChoice by vm.refreshChoice.collectAsStateWithLifecycle()
     val pending by vm.pendingProtected.collectAsStateWithLifecycle()
     val currentKind by vm.kind.collectAsStateWithLifecycle()
     val stateHolder=rememberSaveableStateHolder()
@@ -76,6 +78,15 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
                     BackHandler(enabled=playback!=null || screen!="home") { vm.back() }
                     if(playback?.preview==false) FlowPlayer(vm,playback!!,url,Modifier.fillMaxSize(),inPip)
                     else Column(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(if(settings.dark) Color(0xFF102B49) else Color(0xFFD7ECFF),MaterialTheme.colorScheme.background),radius=1600f)).safeDrawingPadding().padding(if(tv) 28.dp else 16.dp)) {
+                        if(busy) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(tr(status),fontSize=if(tv) 16.sp else 13.sp,modifier=Modifier.padding(vertical=6.dp))
+                        } else if(refreshSummary.isNotBlank()) {
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text(refreshSummary,Modifier.weight(1f),fontSize=if(tv) 15.sp else 12.sp)
+                                FlowButton("Fermer",{ vm.refreshSummary.value="" })
+                            }
+                        }
                         if(screen=="downloads" || screen=="download_settings") {
                             Header(vm,screen,account?.name ?: "Mode hors connexion")
                             Spacer(Modifier.height(16.dp))
@@ -97,8 +108,14 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
                                 "epg" -> EpgScreen(vm)
                             } }
                         }
-                        if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(tr(status),fontSize=12.sp) }
                     }
+                    if(refreshChoice) AlertDialog(onDismissRequest={ vm.refreshChoice.value=false },title={ Text(tr("Actualiser le catalogue")) },text={
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Les contenus enregistrés restent consultables pendant la mise à jour."))
+                            FlowButton("Tout le catalogue",{ vm.refresh() },Modifier.fillMaxWidth())
+                            Kind.entries.forEach { k -> FlowButton("${k.label} uniquement",{ vm.refresh(setOf(k)) },Modifier.fillMaxWidth()) }
+                        }
+                    },confirmButton={ FlowButton("Annuler",{ vm.refreshChoice.value=false }) })
                     if(error!=null) AlertDialog(onDismissRequest={ vm.error.value=null },title={ Text(tr("Information")) },text={ Text(tr(error!!)) },confirmButton={ FlowButton("Fermer",{ vm.error.value=null }) })
                     if(pending!=null) PinDialog("Contrôle parental",onDismiss={ vm.pendingProtected.value=null },onConfirm={ vm.checkProtected(it) })
                     DownloadDialog(vm)
@@ -121,7 +138,7 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
             Text(name,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowIcon(FlowIcons.Search,"Rechercher") { vm.navigate("search") }
-        FlowIcon(FlowIcons.Refresh,"Actualiser") { vm.refresh() }
+        FlowIcon(FlowIcons.Refresh,"Actualiser") { vm.requestRefresh() }
         FlowIcon(FlowIcons.Settings,"Réglages") { vm.navigate("settings") }
     }
 }

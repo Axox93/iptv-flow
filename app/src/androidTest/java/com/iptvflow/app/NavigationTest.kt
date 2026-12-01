@@ -75,6 +75,30 @@ class NavigationTest {
         rule.waitUntil(5000) { rule.activity.vm.screen.value=="catalog" }
     }
 
+    @Test fun remoteCanSelectRefreshScopeAndBrowseCachedMoviesWhileServerWaits() {
+        runBlocking { val a=rule.activity.vm.repo.login("Test actualisation",provider.url,"test_user","test_secret_827"); rule.activity.vm.repo.refresh(a) }
+        rule.waitUntil(10000) { rule.activity.vm.account.value!=null }
+        rule.runOnUiThread { rule.activity.setContent { FlowRoot(rule.activity.vm,true,false) } }
+        rule.waitUntil(5000) { rule.onAllNodesWithText("TV").fetchSemanticsNodes().isNotEmpty() }
+        provider.actions.clear(); provider.blockSeries=true
+        try {
+            rule.onNodeWithContentDescription("Actualiser").performSemanticsAction(SemanticsActions.RequestFocus)
+            rule.onNodeWithContentDescription("Actualiser").performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.onNodeWithText("Séries uniquement").performSemanticsAction(SemanticsActions.RequestFocus)
+            rule.onNodeWithText("Séries uniquement").performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(5000) { provider.seriesStarted.count==0L }
+            assertTrue(rule.activity.vm.busy.value)
+            rule.onNodeWithText("Films").performSemanticsAction(SemanticsActions.RequestFocus)
+            rule.onNodeWithText("Films").performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(5000) { rule.onAllNodesWithText("Film français").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Film français").assertIsDisplayed()
+            assertTrue("Catalogue must remain usable while the server is blocked",rule.activity.vm.busy.value)
+        } finally { provider.seriesRelease.countDown() }
+        rule.waitUntil(10000) { !rule.activity.vm.busy.value }
+        assertTrue(rule.activity.vm.refreshSummary.value.contains("Réseau"))
+        assertEquals(setOf("","get_series_categories","get_series"),provider.actions.toSet())
+    }
+
     @Test fun remoteFieldsRequireOkToOpenKeyboard() {
         rule.runOnUiThread { rule.activity.setContent { FlowRoot(rule.activity.vm,true,false) } }
         fun imeVisible()=ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true

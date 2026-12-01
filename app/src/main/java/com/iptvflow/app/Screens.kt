@@ -282,7 +282,7 @@ import java.util.*
         item { Text(tr("Lecteur vidéo"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); Toggle("Épisode suivant automatique",settings.autoplay,{ vm.task { vm.prefs.bool("autoplay",it) } }) }
         item { FlowButton("Paramètres des téléchargements",{ vm.navigate("download_settings") }) }
         item { Text(tr("Tampon de lecture (secondes)")); LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf(5,15,30,60)) { n -> FlowButton("$n",{ vm.task { vm.prefs.number("buffer",n) } },accent=settings.buffer==n) } } }
-        item { Text(tr("Catalogue"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); FlowButton("Actualiser maintenant",{ vm.refresh() }) }
+        item { Text(tr("Catalogue"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold); FlowButton("Actualiser maintenant",{ vm.requestRefresh() }) }
         item { Text(tr("Actualisation automatique")); LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf(0,6,12,24,48)) { h -> FlowButton(if(h==0) "Désactivée" else "$h h",{ vm.task { vm.prefs.number("refresh",h) } },accent=settings.refreshHours==h) } } }
         item { Toggle("Thème sombre",settings.dark,{ vm.task { vm.prefs.bool("dark",it) } }) }
         item { Text(tr("Langue")); Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { FlowButton("Français",{ vm.task { vm.prefs.language("fr") } },accent=settings.language=="fr"); FlowButton("English",{ vm.task { vm.prefs.language("en") } },accent=settings.language=="en") } }

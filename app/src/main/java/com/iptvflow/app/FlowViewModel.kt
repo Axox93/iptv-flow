@@ -28,6 +28,8 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     val sort=MutableStateFlow("alpha")
     val busy=MutableStateFlow(false)
     val status=MutableStateFlow("")
+    val refreshChoice=MutableStateFlow(false)
+    val refreshSummary=MutableStateFlow("")
     val error=MutableStateFlow<String?>(null)
     val screen=MutableStateFlow("home")
     val section=MutableStateFlow("favorites")
@@ -52,7 +54,16 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     }
     fun task(block: suspend ()->Unit) = viewModelScope.launch { try { block() } catch(e:CancellationException) { throw e } catch(e:Exception) { error.value=friendly(e) } }
     fun login(name: String,server: String,user: String,password: String) { if(busy.value) return; task { busy.value=true; status.value="Vérification de l’abonnement…"; try { val a=repo.login(name,server,user,password); backStack.clear(); screen.value="home"; repo.refresh(a) { status.value=it } } finally { busy.value=false; status.value="" } } }
-    fun refresh() { if(busy.value) return; val a=account.value ?: return; task { busy.value=true; try { repo.refresh(a) { status.value=it } } finally { busy.value=false; status.value="" } } }
+    fun requestRefresh() { if(!busy.value && account.value!=null) refreshChoice.value=true }
+    fun refresh(kinds: Set<Kind> = Kind.entries.toSet()) {
+        if(busy.value) return
+        val a=account.value ?: return
+        busy.value=true; refreshChoice.value=false; refreshSummary.value=""
+        task { try {
+            val report=repo.refresh(a,kinds) { status.value=it }
+            if(account.value?.id==a.id) refreshSummary.value=report.summary()
+        } finally { busy.value=false; status.value="" } }
+    }
     fun navigate(value: String) { if(value==screen.value) return; if(value=="home") backStack.clear() else backStack.addLast(screen.value); if(playback.value?.preview==true) closePlayer(); screen.value=value; error.value=null }
     fun open(k: Kind) { closePlayer(); backStack.clear(); backStack.addLast("home"); kind.value=k; category.value=""; query.value=""; selected.value=null; detail.value=null; screen.value="catalog" }
     fun choose(c: Content) {
