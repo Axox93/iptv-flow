@@ -33,8 +33,10 @@ jobs:
       - name: Tester sur Android 15
         run: |
           set -euo pipefail
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name FlowCloud --package "system-images;android-35;google_apis;x86_64" --device pixel_tablet
-          config="$HOME/.android/avd/FlowCloud.avd/config.ini"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/flow-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name FlowCloud --package "system-images;android-35;google_apis;x86_64" --device pixel_tablet --path "$ANDROID_AVD_HOME/FlowCloud.avd"
+          config="$ANDROID_AVD_HOME/FlowCloud.avd/config.ini"
           sed -i -e 's/^hw.lcd.width=.*/hw.lcd.width=1280/' -e 's/^hw.lcd.height=.*/hw.lcd.height=800/' -e 's/^hw.lcd.density=.*/hw.lcd.density=160/' -e 's/^hw.keyboard=.*/hw.keyboard=no/' -e 's/^hw.initialOrientation=.*/hw.initialOrientation=landscape/' "$config"
           nohup "$ANDROID_HOME/emulator/emulator" -avd FlowCloud -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
           adb start-server
