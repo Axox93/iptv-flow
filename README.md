@@ -12,7 +12,7 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.2.0.apk** dans [la version 1.2.0](https://github.com/Axox93/iptv-flow/releases/tag/v1.2.0-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.2.1.apk** dans [la version 1.2.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.2.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
 
 ## Actualisation du catalogue
 
@@ -175,6 +175,12 @@ La release 1.0.2 provient de la compilation GitHub Actions, puis reçoit localem
 Sur une fiche de film, choisir **Télécharger**. Pour une série, utiliser la flèche près de chaque épisode, sélectionner plusieurs épisodes, ou choisir **Télécharger la saison**. La boîte de dialogue affiche les résolutions réellement annoncées par un flux HLS. Un fichier direct conserve sa qualité d’origine ; aucune conversion ni qualité fictive ne sont proposées. Confirmer que le fournisseur autorise la conservation hors connexion.
 
 La rubrique **Téléchargements** est accessible depuis l’accueil et depuis l’écran de connexion, même sans abonnement actif. Elle affiche les affiches enregistrées, le synopsis, les informations des épisodes, la progression, la taille et les états. Pause, reprise, reprise après erreur, annulation et suppression utilisent le véritable DownloadManager Media3. La file et les données partielles sont conservées après un arrêt de l’application ; une reprise efficace dépend du support des requêtes Range par le serveur.
+
+Depuis la version 1.2.1, le compteur d’octets est capturé à chaque relevé et actualisé environ chaque seconde. Chaque film ou épisode en cours affiche son **débit en Ko/s ou Mo/s**, son **pourcentage** et son **temps restant approximatif**. Le débit utilise une moyenne glissante de cinq secondes, indépendante pour chaque téléchargement. Une pause, une remise en file, une erreur ou une reprise réinitialise la mesure ; aucune ancienne vitesse n’est réutilisée. Lorsqu’un transfert cesse de recevoir des données, le débit décroît jusqu’à zéro.
+
+Une taille totale seulement estimée est signalée par **≈** devant le pourcentage. Si aucune taille n’est connue, le pourcentage et le temps restant sont indiqués comme indisponibles ; le compteur d’octets et le débit restent utilisables. Une estimation initiale nécessite au moins deux relevés. Le temps restant varie avec le débit et les informations du fournisseur ; il ne constitue pas une heure de fin garantie.
+
+Le workflow manuel **Android emulator validation**, dans GitHub Actions, compile l’application et les tests, puis exécute la suite instrumentée sur un émulateur tablette Android 15. Il conserve l’APK testé et les journaux dans l’artefact **IPTV-Flow-Android-validation**. Les tests locaux restent disponibles ; aucun abonnement réel n’est nécessaire.
 
 Les fichiers directs compatibles avec Media3 et les flux **HLS VOD terminés** sont pris en charge. Les chaînes TV en direct ne sont pas enregistrées. La lecture d’un téléchargement terminé utilise le cache Media3 avec une source réseau désactivée : aucun basculement automatique vers le serveur. Les fichiers de cache ne sont pas exportés vers VLC ; le lecteur externe reste disponible pour les contenus en ligne.
 

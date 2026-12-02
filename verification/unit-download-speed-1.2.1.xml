@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.iptvflow.app.DownloadSpeedTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:43:02.293Z" hostname="ip-10-0-132-235" time="0.094">
+  <properties/>
+  <testcase name="formatsRateAndEtaWithUnknownAndStoppedCases" classname="com.iptvflow.app.DownloadSpeedTest" time="0.062"/>
+  <testcase name="pauseResumeResetAndParallelTransfersDoNotShareHistory" classname="com.iptvflow.app.DownloadSpeedTest" time="0.01"/>
+  <testcase name="rollingRateDecaysToZeroWhenTransferStalls" classname="com.iptvflow.app.DownloadSpeedTest" time="0.019"/>
+  <testcase name="rateUsesElapsedTimeAndIgnoresRapidDuplicateReads" classname="com.iptvflow.app.DownloadSpeedTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

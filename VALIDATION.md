@@ -1,3 +1,27 @@
+# Vérification — IPTV Flow 1.2.1
+
+Date : 2 décembre 2026.
+
+- Compilation et émulateur GitHub réussis : https://github.com/Axox93/iptv-flow/actions/runs/46917611981 ; commit `bc312b03680b86c7db28df66782d61a7d6fbe14b`.
+- 17 tests unitaires réussis : 13 existants et 4 nouveaux sur le débit, les transferts simultanés, les pauses/reprises, les interruptions, les unités et les estimations. Lint : 0 erreur, 22 avertissements.
+- 21 tests Android instrumentés réussis en 84,555 secondes sur le binaire release du runner, avant application locale du certificat existant. Journal : `verification/android-1.2.1.log`.
+
+Le nouveau test `liveDownloadCountersSpeedPercentageAndEtaRefreshWithoutManualPolling` utilise un fichier HTTP de plus de 8 Mo, ralenti côté serveur. Il ouvre Téléchargements avec les composants Compose for TV puis observe le flux de l’interface, sans lire manuellement les snapshots pour provoquer son actualisation. Les octets augmentent, le pourcentage visible change, le débit en Ko/s et le temps restant approximatif apparaissent. L’ancien relevé d’octets reste immuable, ce qui vérifie la correction du problème de compteur Media3 partagé. Après pause réelle via DownloadService, le débit redevient absent et l’interface affiche En pause sans ancienne estimation.
+
+Le débit est mesuré avec une horloge monotone et une moyenne glissante de cinq secondes, indépendante pour chaque téléchargement. Une mesure arrêtée, des octets remis à zéro ou une longue interruption réinitialisent la fenêtre. Une taille estimée est signalée par ≈ ; une taille inconnue, un débit nul ou un calcul initial ne produisent pas de fausse estimation de fin.
+
+Les 20 tests de régression précédents passent : navigation TV/tactile et clavier, lecteur et pause, catalogue de 6 000 films, filtres, téléchargements directs/HLS, reprise, mode avion, suppression et automatismes.
+
+Essais sur émulateur tablette Android 15 / API 35, x86_64, Google APIs, hébergé par GitHub Ubuntu 24.04. Aucun téléviseur, Honor Pad ou fournisseur réel connecté. Le workflow manuel `Android emulator validation` conserve son APK et ses résultats dans un artefact ; le workflow APK habituel reste disponible. Les moteurs de lecture et les schémas de stockage n’ont pas été modifiés.
+
+Version 1.2.1, code 7, release non débogable signée pour le développement. L’APK testé est resigné localement avec le certificat des versions précédentes ; son contenu hors signatures est identique. Aucun média de fixture embarqué ; signature et alignement 16 Ko vérifiés.
+
+APK du runner avant signature locale : SHA-256 `f9a7e112b636aa594015c6b7965f955e5ef900c14d0292a9cf561545dea01bbc`.
+APK final : SHA-256 `63dbccaeab245e92e8205f08bee5e878f57844f1c7ee8cad1671457257a46a8d`.
+Certificat : SHA-256 `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+
+---
+
 # Vérification — IPTV Flow 1.2.0
 
 Date : 1er décembre 2026.
