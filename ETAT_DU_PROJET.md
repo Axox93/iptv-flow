@@ -35,7 +35,7 @@ La validation comprend 17 tests unitaires, 21 tests Android instrumentés et tro
 
 Le workflow [Android APK](.github/workflows/android.yml) compile le projet, exécute les tests unitaires et Lint, et publie l'APK dans les artefacts du run. Il ne lance pas les tests sur émulateur Android : les résultats instrumentés et les contrôles réseau du rapport proviennent de la validation locale.
 
-Les artefacts bruts GitHub Actions utilisent un certificat de développement généré par le runner. Il peut différer du certificat de l'APK local et de celui d'un autre run. Une installation par-dessus un APK signé avec une autre clé est refusée par Android ; utiliser une clé de production stable pour résoudre ce point. Aucune clé privée ou donnée d'abonnement n'est publiée dans le dépôt.
+Les artefacts bruts GitHub Actions utilisent un certificat de développement généré par le runner. Il peut différer du certificat de l’APK local et de celui d’un autre run. Ils sont explicitement nommés « test — signature temporaire » ; l’installation courante doit utiliser les APK joints aux Releases. Une mise à jour par-dessus une application signée autrement est refusée par Android. Générer une nouvelle clé ne résout pas la compatibilité avec une installation existante : il faut identifier et conserver sa clé de signature, ou préparer une migration adaptée. Aucune clé privée ou donnée d’abonnement n’est publiée dans le dépôt.
 
 ## Demande retenue pour une étape ultérieure : consultation à distance
 

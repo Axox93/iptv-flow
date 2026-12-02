@@ -12,7 +12,9 @@ Application Android native indépendante, en Kotlin et Jetpack Compose, pour And
 
 ## Télécharger la version installable
 
-Pour mettre à jour les versions précédentes sans désinstallation, télécharger **IPTV-Flow-1.2.1.apk** dans [la version 1.2.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.2.1-dev). Cet APK conserve le certificat de la version précédente. Les artefacts Actions servent aussi à valider une compilation indépendante ; leur certificat temporaire peut différer.
+Pour installer ou mettre à jour l’application, télécharger **IPTV-Flow-1.2.1.apk** dans [la version 1.2.1](https://github.com/Axox93/iptv-flow/releases/tag/v1.2.1-dev). Les APK joints aux releases 1.0.0 à 1.2.1 partagent le même certificat, vérifié le 2 décembre 2026. La mise à jour sans désinstallation suppose que l’application déjà installée utilise ce certificat. Cela ne peut pas être garanti pour un APK téléchargé ailleurs ou dans Actions.
+
+En cas de message **« package en conflit »**, ne pas désinstaller immédiatement : vérifier la provenance et le certificat de l’APK installé afin de préserver les données. Les APK de test Actions utilisent une signature temporaire et ne constituent pas le téléchargement à utiliser pour une mise à jour de la release.
 
 ## Actualisation du catalogue
 
@@ -30,7 +32,7 @@ Sur Android TV, les champs se traversent avec les flèches sans ouvrir le clavie
 
 Dans l'onglet **Actions**, ouvrir **Android APK**, puis lancer **Run workflow** sur `main` si nécessaire. Chaque push sur `main` déclenche également la compilation.
 
-Le workflow utilise Java 21 et le SDK Android 36, exécute les tests unitaires et Lint, puis génère un APK universel. Après réussite, télécharger l'artefact **IPTV-Flow-APK** : il contient `IPTV-Flow-development.apk` et son empreinte SHA-256. Les rapports sont disponibles dans **IPTV-Flow-rapports**.
+Le workflow utilise Java 21 et le SDK Android 36, exécute les tests unitaires et Lint, puis génère un APK universel de test. L’artefact **IPTV-Flow-APK-test-signature-temporaire** contient `IPTV-Flow-CI-signature-temporaire.apk`, son empreinte SHA-256 et une notice d’installation. Pour installer ou mettre à jour l’application utilisée au quotidien, prendre l’APK dans **Releases**. Les rapports sont disponibles dans **IPTV-Flow-rapports**.
 
 L'APK GitHub est signé pour le développement. Le certificat du runner peut être différent de celui d'une installation existante : voir [les précisions sur la signature](ETAT_DU_PROJET.md#compilation-github). Aucun abonnement ni secret de connexion n'est nécessaire à la compilation. Les tests sur émulateur Android restent une commande séparée, décrite plus bas.
 
