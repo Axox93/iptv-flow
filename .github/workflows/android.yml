@@ -40,22 +40,10 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
-      - name: Préparer le téléchargement
+      - name: Lien de téléchargement
         shell: bash
         run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/IPTV-Flow-CI-signature-temporaire.apk
-          printf '%s\n' 'APK DE TEST : certificat temporaire du runner GitHub.' 'Pour installer ou mettre à jour IPTV Flow, utiliser uniquement les APK joints aux Releases :' 'https://github.com/Axox93/iptv-flow/releases' 'Cet APK de test peut être incompatible avec une application déjà installée. Ne pas désinstaller pour contourner ce message sans vérifier la signature et sauvegarder les données.' > dist/LIRE-AVANT-INSTALLATION.txt
-          printf '%s\n' '## Installation et mise à jour' 'Télécharger les APK stables depuis [Releases](https://github.com/Axox93/iptv-flow/releases).' 'L’artefact de ce workflow est un APK de test avec certificat temporaire : il ne remplace pas nécessairement une installation existante.' >> "$GITHUB_STEP_SUMMARY"
-          cd dist
-          sha256sum IPTV-Flow-CI-signature-temporaire.apk > SHA256SUMS.txt
-      - name: APK de test — signature temporaire
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: IPTV-Flow-APK-test-signature-temporaire
-          path: dist/
-          if-no-files-found: error
-          retention-days: 90
+          printf '%s\n' '## Installation et mise à jour' 'Les APK installables sont distribués uniquement dans [Releases](https://github.com/Axox93/iptv-flow/releases/latest), avec la signature conservée des versions précédentes.' 'Actions conserve uniquement les rapports de validation ; aucun APK à signature temporaire n’est proposé ici.' >> "$GITHUB_STEP_SUMMARY"
       - name: Rapports de vérification
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

@@ -68,13 +68,12 @@ jobs:
         run: |
           adb logcat -d -s AndroidRuntime:E TestRunner:E > android-diagnostics.log || true
           adb emu kill || true
-      - name: APK et résultats
+      - name: Rapports de validation
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: IPTV-Flow-Android-validation
           path: |
-            app/build/outputs/apk/release/app-release.apk
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.*

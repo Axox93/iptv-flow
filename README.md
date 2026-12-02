@@ -16,6 +16,10 @@ Pour installer ou mettre à jour l’application, télécharger **IPTV-Flow-1.2.
 
 En cas de message **« package en conflit »**, ne pas désinstaller immédiatement : vérifier la provenance et le certificat de l’APK installé afin de préserver les données. Les APK de test Actions utilisent une signature temporaire et ne constituent pas le téléchargement à utiliser pour une mise à jour de la release.
 
+**Distribution : uniquement les [Releases](https://github.com/Axox93/iptv-flow/releases/latest).** Les nouveaux workflows Actions ne publient plus d’APK téléchargeables ; ils conservent uniquement les rapports techniques. Les artefacts des anciens runs peuvent toujours exister dans leur historique.
+
+Pour une ancienne installation issue d’un artefact signé avec une clé temporaire non conservée, le passage à la signature des releases peut nécessiter une réinstallation unique. Avant cela, conserver les identifiants séparément et exporter **Réglages → Sauvegarder les préférences** vers un emplacement extérieur au dossier de l’application, pour chaque abonnement. Cet export contient les réglages et groupes, mais **pas les identifiants, favoris, historique, positions de lecture, PIN ou vidéos téléchargées**. Une désinstallation peut effacer ces données ; ne pas la lancer sans avoir pris en compte ces pertes.
+
 ## Actualisation du catalogue
 
 Le bouton d’actualisation en haut de l’écran, ou **Réglages → Actualiser maintenant**, propose **Tout le catalogue**, **TV uniquement**, **Films uniquement** et **Séries uniquement**. Choisir une seule catégorie évite les appels réseau des deux autres. Les contenus déjà enregistrés restent consultables pendant le téléchargement. Aucune actualisation complète n’est déclenchée simplement en ouvrant l’application.
@@ -32,7 +36,7 @@ Sur Android TV, les champs se traversent avec les flèches sans ouvrir le clavie
 
 Dans l'onglet **Actions**, ouvrir **Android APK**, puis lancer **Run workflow** sur `main` si nécessaire. Chaque push sur `main` déclenche également la compilation.
 
-Le workflow utilise Java 21 et le SDK Android 36, exécute les tests unitaires et Lint, puis génère un APK universel de test. L’artefact **IPTV-Flow-APK-test-signature-temporaire** contient `IPTV-Flow-CI-signature-temporaire.apk`, son empreinte SHA-256 et une notice d’installation. Pour installer ou mettre à jour l’application utilisée au quotidien, prendre l’APK dans **Releases**. Les rapports sont disponibles dans **IPTV-Flow-rapports**.
+Le workflow utilise Java 21 et le SDK Android 36, exécute les tests unitaires et Lint, puis vérifie la compilation de l’APK universel. Aucun APK du runner n’est proposé en téléchargement. Pour installer ou mettre à jour l’application, prendre l’APK dans **Releases**. Les rapports sont disponibles dans **IPTV-Flow-rapports**.
 
 L'APK GitHub est signé pour le développement. Le certificat du runner peut être différent de celui d'une installation existante : voir [les précisions sur la signature](ETAT_DU_PROJET.md#compilation-github). Aucun abonnement ni secret de connexion n'est nécessaire à la compilation. Les tests sur émulateur Android restent une commande séparée, décrite plus bas.
 
@@ -182,7 +186,7 @@ Depuis la version 1.2.1, le compteur d’octets est capturé à chaque relevé e
 
 Une taille totale seulement estimée est signalée par **≈** devant le pourcentage. Si aucune taille n’est connue, le pourcentage et le temps restant sont indiqués comme indisponibles ; le compteur d’octets et le débit restent utilisables. Une estimation initiale nécessite au moins deux relevés. Le temps restant varie avec le débit et les informations du fournisseur ; il ne constitue pas une heure de fin garantie.
 
-Le workflow manuel **Android emulator validation**, dans GitHub Actions, compile l’application et les tests, puis exécute la suite instrumentée sur un émulateur tablette Android 15. Il conserve l’APK testé et les journaux dans l’artefact **IPTV-Flow-Android-validation**. Les tests locaux restent disponibles ; aucun abonnement réel n’est nécessaire.
+Le workflow manuel **Android emulator validation**, dans GitHub Actions, compile l’application et les tests, puis exécute la suite instrumentée sur un émulateur tablette Android 15. Il conserve uniquement les rapports et journaux dans **IPTV-Flow-Android-validation**, sans APK. Les tests locaux restent disponibles ; aucun abonnement réel n’est nécessaire.
 
 Les fichiers directs compatibles avec Media3 et les flux **HLS VOD terminés** sont pris en charge. Les chaînes TV en direct ne sont pas enregistrées. La lecture d’un téléchargement terminé utilise le cache Media3 avec une source réseau désactivée : aucun basculement automatique vers le serveur. Les fichiers de cache ne sont pas exportés vers VLC ; le lecteur externe reste disponible pour les contenus en ligne.
 
