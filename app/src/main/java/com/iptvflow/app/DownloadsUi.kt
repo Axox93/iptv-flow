@@ -88,7 +88,14 @@ fun fileSize(value: Long): String = when {
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             Text(row.meta.title,fontWeight=FontWeight.Bold,fontSize=18.sp)
                             Text(row.status,color=if(row.complete) Electric else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${fileSize(row.bytes)}${if(!row.complete && row.total>0) " / ${fileSize(row.total)}" else ""} · ${row.meta.quality}",fontSize=13.sp)
+                            Text("${if(row.bytes==0L) "0 Ko" else fileSize(row.bytes)}${if(!row.complete && row.total>0) " / ${fileSize(row.total)}" else ""} · ${row.meta.quality}",fontSize=13.sp)
+                            if(!row.complete) {
+                                Text(if(row.total>0) "${if((row.download?.contentLength ?: -1)<=0) "≈ " else ""}${(row.fraction*100).toInt()} %" else "Pourcentage indisponible : taille inconnue",fontSize=14.sp,color=Electric)
+                                if(row.available && row.download?.state==Download.STATE_DOWNLOADING) {
+                                    Text(downloadSpeed(row.speed),fontSize=14.sp)
+                                    Text(remainingTime(row.bytes,row.total,row.speed),fontSize=13.sp)
+                                }
+                            }
                             if(!row.complete) { if(row.total>0) LinearProgressIndicator(progress={row.fraction},modifier=Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }
                         }
                     }

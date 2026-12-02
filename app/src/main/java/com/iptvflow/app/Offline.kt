@@ -47,9 +47,10 @@ fun offlineOptions(p: androidx.datastore.preferences.core.Preferences)=DownloadO
 }
 @Database(entities=[OfflineMeta::class],version=1,exportSchema=false)
 abstract class OfflineDatabase: RoomDatabase() { abstract fun dao(): OfflineDao }
-data class OfflineRow(val meta: OfflineMeta,val download: Download?,val available: Boolean) {
+data class OfflineRow(val meta: OfflineMeta,val download: Download?,val available: Boolean,
+    val speed: Double?=null,val bytes: Long=download?.bytesDownloaded ?: 0L) {
     val complete get() = download?.state==Download.STATE_COMPLETED
-    val bytes get() = download?.bytesDownloaded ?: 0L
+    // Capture progress as an immutable value: Media3 mutates DownloadProgress in place.
     val total get() = download?.contentLength?.takeIf { it>0 } ?: meta.expected
     val fraction get() = if(total>0) (bytes.toFloat()/total).coerceIn(0f,1f) else 0f
     val status get() = when {
@@ -89,6 +90,7 @@ class OfflineStore(val context: Context,private val prefs: Preferences) {
     private var mediaCache: SimpleCache?=null
     private var root: File?=null
     private val enqueueMutex=Mutex()
+    private val speeds=DownloadSpeedTracker()
     private val http get()=DefaultHttpDataSource.Factory().setUserAgent("IPTVFlow/1.1 Android").setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false)
     val rows=flow { while(currentCoroutineContext().isActive) { emit(snapshot()); delay(1000) } }.stateIn(scope,SharingStarted.WhileSubscribed(5000),emptyList())
     init { scope.launch { options.collect { s -> engine?.let { it.maxParallelDownloads=s.parallel; it.requirements=requirements(s) } } } }
@@ -129,7 +131,18 @@ class OfflineStore(val context: Context,private val prefs: Preferences) {
     }
     suspend fun snapshot(): List<OfflineRow> {
         val active=withContext(Dispatchers.Main.immediate) { engine?.currentDownloads?.associateBy { it.request.id }.orEmpty() }
-        return withContext(Dispatchers.IO) { dao.all().map { meta -> OfflineRow(meta,active[meta.id] ?: index.getDownload(meta.id),available()) } }
+        return withContext(Dispatchers.IO) {
+            val metadata=dao.all()
+            speeds.retain(metadata.mapTo(HashSet()) { it.id })
+            val now=android.os.SystemClock.elapsedRealtime()
+            metadata.map { meta ->
+                val download=active[meta.id] ?: index.getDownload(meta.id)
+                val bytes=download?.bytesDownloaded ?: 0L
+                val accessible=available()
+                val speed=speeds.sample(meta.id,bytes,now,accessible && download?.state==Download.STATE_DOWNLOADING)
+                OfflineRow(meta,download,accessible,speed,bytes)
+            }
+        }
     }
     fun offlineFactory(): DataSource.Factory { manager(); if(!available()) throw ProviderException("Support de stockage déconnecté."); return CacheDataSource.Factory().setCache(mediaCache!!).setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null) }
     suspend fun mediaItem(id: String): MediaItem=withContext(Dispatchers.IO) { index.getDownload(id)?.takeIf { it.state==Download.STATE_COMPLETED }?.request?.toMediaItem() ?: throw ProviderException("Ce téléchargement n’est pas encore disponible hors connexion.") }

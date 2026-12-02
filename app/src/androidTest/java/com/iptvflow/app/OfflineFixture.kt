@@ -17,6 +17,7 @@ class OfflineFixture(context: Context): AutoCloseable {
     @Volatile var dropped=false
     @Volatile var interruptOnce=false
     @Volatile var failLarge=false
+    @Volatile var largeChunkDelayMs=5L
     val mp4=context.assets.open("sample.mp4").use { it.readBytes() }
     val segment=context.assets.open("sample.ts").use { it.readBytes() }
     val large=mp4+ByteBuffer.allocate(8).putInt(8*1024*1024).put("free".toByteArray()).array()+ByteArray(8*1024*1024-8)
@@ -53,7 +54,7 @@ class OfflineFixture(context: Context): AutoCloseable {
                 val n=minOf(8192,(end-at+1).toInt()); out.write(payload,at,n); out.flush(); at+=n
                 if(path=="/large.mp4") {
                     if(interruptOnce && !dropped && at-start>256*1024) { dropped=true; return }
-                    Thread.sleep(5)
+                    Thread.sleep(largeChunkDelayMs)
                 }
             }
         }

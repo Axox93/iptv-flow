@@ -58,6 +58,33 @@ class OfflineTest {
         rule.runOnUiThread { rule.activity.vm.task { store.remove(id) } }
         rule.waitUntil(30000) { runBlocking { store.dao.get(id)==null && store.index.getDownload(id)==null } }
     }
+    @Test fun liveDownloadCountersSpeedPercentageAndEtaRefreshWithoutManualPolling() {
+        network()
+        val server=OfflineFixture(instrumentation.context).also { it.largeChunkDelayMs=20 }
+        val c=Content("offline-fixture","FILM","progress","fixture","Progression réelle")
+        var id=""
+        try {
+            val plan=runBlocking { store.prepare(c,null,Detail(),server.url+"/large.mp4") }
+            try { id=runBlocking { store.enqueue(plan,0,false) } } finally { rule.runOnUiThread { plan.helper.release() } }
+            rule.runOnUiThread { rule.activity.vm.navigate("downloads"); rule.activity.setContent { FlowRoot(rule.activity.vm,true,false) } }
+            rule.waitUntil(15000) { store.rows.value.any { it.meta.id==id && (it.speed ?: 0.0)>0 && it.bytes>0 } }
+            val before=store.rows.value.first { it.meta.id==id }
+            val bytes=before.bytes
+            rule.onNodeWithText("Ko/s",substring=true).assertIsDisplayed()
+            rule.onNodeWithText("Temps restant : ≈",substring=true).assertIsDisplayed()
+            fun percent()=rule.onNode(hasText(" %",substring=true)).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+            val firstPercent=percent()
+            rule.waitUntil(10000) { store.rows.value.any { it.meta.id==id && it.bytes>bytes+32768 } && percent()!=firstPercent }
+            assertEquals("Previously emitted rows must not mutate behind StateFlow",bytes,before.bytes)
+            assertNotEquals(before,store.rows.value.first { it.meta.id==id })
+            rule.runOnUiThread { store.pause(id) }
+            rule.waitUntil(10000) { store.rows.value.any { it.meta.id==id && it.download?.state==Download.STATE_STOPPED && it.speed==null } }
+            rule.onNodeWithText("En pause").assertIsDisplayed()
+            rule.onAllNodesWithText("Ko/s",substring=true).assertCountEquals(0)
+            rule.onAllNodesWithText("Temps restant : ≈",substring=true).assertCountEquals(0)
+        } finally { server.close(); if(id.isNotBlank() && row(id)!=null) remove(id) }
+    }
+
     @Test fun directDownloadResumesAfterInterruptionPlaysInAirplaneAndDeletesFiles() {
         network()
         val server=OfflineFixture(instrumentation.context)
