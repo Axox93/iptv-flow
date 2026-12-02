@@ -1,0 +1,82 @@
+name: Android emulator validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instrumented:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Android SDK et émulateur
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+      - name: Compiler et vérifier
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Tester sur Android 15
+        run: |
+          set -euo pipefail
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name FlowCloud --package "system-images;android-35;google_apis;x86_64" --device pixel_tablet
+          config="$HOME/.android/avd/FlowCloud.avd/config.ini"
+          sed -i -e 's/^hw.lcd.width=.*/hw.lcd.width=1280/' -e 's/^hw.lcd.height=.*/hw.lcd.height=800/' -e 's/^hw.lcd.density=.*/hw.lcd.density=160/' -e 's/^hw.keyboard=.*/hw.keyboard=no/' -e 's/^hw.initialOrientation=.*/hw.initialOrientation=landscape/' "$config"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd FlowCloud -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          adb start-server
+          timeout 180 adb wait-for-device
+          boot=""
+          for attempt in $(seq 1 90); do
+            boot=$(adb shell getprop sys.boot_completed | tr -d '\r')
+            if [ "$boot" = "1" ]; then break; fi
+            sleep 2
+          done
+          test "$boot" = "1"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell settings put global captive_portal_mode 0
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb install --no-incremental -r app/build/outputs/apk/release/app-release.apk
+          adb install --no-incremental -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell pm grant com.iptvflow.app android.permission.POST_NOTIFICATIONS
+          adb shell cmd package compile -m speed -f com.iptvflow.app
+          adb shell cmd package compile -m speed -f com.iptvflow.app.test
+          adb shell am instrument -w -r -e class com.iptvflow.app.NavigationTest,com.iptvflow.app.OfflineTest,com.iptvflow.app.PlaybackTest,com.iptvflow.app.RepositoryTest com.iptvflow.app.test/androidx.test.runner.AndroidJUnitRunner | tee android-tests.log
+          adb logcat -d -s 'FlowRefreshBenchmark:I' '*:S' > catalog-benchmark.log
+          grep -Eq '^OK \([0-9]+ tests\)' android-tests.log
+      - name: Diagnostics Android
+        if: always()
+        run: |
+          adb logcat -d -s AndroidRuntime:E TestRunner:E > android-diagnostics.log || true
+          adb emu kill || true
+      - name: APK et résultats
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: IPTV-Flow-Android-validation
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+            android-tests.log
+            catalog-benchmark.log
+            emulator.log
+            android-diagnostics.log
+          retention-days: 30
