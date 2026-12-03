@@ -1,3 +1,17 @@
+# Vérification — IPTV Flow 1.3.1
+
+Date : 3 décembre 2026.
+
+- [Compilation et tests GitHub](https://github.com/Axox93/iptv-flow/actions/runs/47098858917), commit applicatif `b8b353276a353c2092434d34b2542a843c4089ad` : succès. 18 tests unitaires ; lint : 0 erreur, 22 avertissements.
+- 24 tests Android réussis en 82,384 secondes sur le binaire release du runner, émulateur tablette Android 15/API 35 x86_64. Le test du refus ouvre et referme les détails du nouveau message puis vérifie que le lecteur reste accessible, sans transmission. Les tests existants de lecture, navigation et téléchargements passent.
+- Message compact ; aucune modification du lecteur, du protocole de partage, des droits Supabase ou du consentement enregistré.
+- APK version 1.3.1/code 9, SHA-256 `04ae666c2149d467ce5fca1d0899ad78f38b939574accb9efdf2ade80857ad46`. Même certificat que 1.3.0 : `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+- Après signature locale : 315 entrées hors signatures identiques au candidat GitHub, commit embarqué vérifié, aucune vidéo de fixture, signature et alignement 16 Ko valides. Rapports : `verification/android-1.3.1.log` et `verification/lint-1.3.1.txt`.
+
+Pas de test sur téléviseur physique ou tablette Honor ; le test directionnel utilise les composants TV sur émulateur.
+
+---
+
 # Vérification — IPTV Flow 1.3.0
 
 Date : 3 décembre 2026.

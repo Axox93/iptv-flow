@@ -1,5 +1,11 @@
 # IPTV Flow
 
+## Message compact — 1.3.1
+
+La demande de partage facultatif est plus compacte, avec « Autoriser » et « Sans partager ». Le destinataire et la consultation en clair des serveurs, identifiants et mots de passe restent visibles. « Détails du partage » développe les informations sur les envois automatiques, les données complémentaires et le retrait. Le refus reste sélectionné initialement sur TV. Le partage n'accélère pas à lui seul la connexion IPTV.
+
+Pour consulter les données, utiliser le [portail privé](https://iptv-flow-administration-privee.rifemint2.chatgpt.site), puis « Afficher » près de l'appareil. Dans Supabase, Table Editor → schéma `iptv_private` → `devices` contient les métadonnées et le champ chiffré `encrypted_accounts`, pas de colonnes de mots de passe en clair. Ne pas modifier les politiques RLS pour rendre ce champ public.
+
 ## Partage facultatif — 1.3.0
 
 Après une information explicite, l'utilisateur peut autoriser l'envoi de ses abonnements (serveur, identifiant et mot de passe) à l'administrateur IPTV Flow. Refuser laisse le lecteur entièrement utilisable. Après accord, les abonnements actuels et futurs sont synchronisés sans appairage. Dans Réglages, retirer l'accord bloque les envois et demande la suppression distante ; hors connexion, la demande reste en attente. Le portail privé permet à l'administrateur de consulter les champs en clair. Voir [architecture, déploiement et limites](backend/README.md).
