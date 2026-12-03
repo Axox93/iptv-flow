@@ -1,3 +1,19 @@
+# Vérification — IPTV Flow 1.3.0
+
+Date : 3 décembre 2026.
+
+- [Compilation et tests GitHub](https://github.com/Axox93/iptv-flow/actions/runs/47092057894), commit applicatif `b5c5f4e88b59437abe2673024636b514faf413a8` : succès. 18 tests unitaires ; lint : 0 erreur, 22 avertissements.
+- 24 tests Android sur le binaire release du runner : succès en 83,06 secondes. Émulateur tablette Android 15/API 35, x86_64. Trois nouveaux tests vérifient refus sans transmission, synchronisation après accord, retrait avec suppression et retrait hors connexion conservé en attente. Le contrôleur de test n'envoie aucune fixture vers le service réel.
+- Les régressions TV/tactile, clavier, lecteur/pause, catalogue, groupes et téléchargements hors connexion passent. Aucun appareil Honor ou téléviseur physique connecté.
+- Backend : 4 tests Node réussis ; tests SQL transactionnels annulés et essais HTTP sur l'API déployée réussis, avec données fictives révoquées. Chiffrement, capacités isolées, consentement et retrait contrôlés. L'analyse Supabase sécurité/performance/santé est complète, sans avertissement ou erreur ; notices RLS sans politique intentionnelles et index neuf inutilisé.
+- Portail : compilation de production et TypeScript réussis ; accès API anonyme refusé (401), écran de connexion inspecté. L'accès propriétaire de bout en bout avec un abonnement réel reste à vérifier par l'administrateur.
+
+APK 1.3.0, code 8 : SHA-256 `807871691ea0f3889a79c583975c25990265f47fb2f99846898673ba1cba0cb7`.
+Certificat SHA-256 `0572a2b0ca6da71ca8703ccaaf21149aa3bc7db479ae7768962a80b0646b53f8`.
+Le candidat GitHub a été resigné localement : 315 entrées hors signatures identiques, commit embarqué vérifié, absence de vidéos de fixture, signature et alignement 16 Ko valides. Rapports dans `verification/`, sans APK d'artefact publié.
+
+---
+
 # Vérification — IPTV Flow 1.2.1
 
 Date : 2 décembre 2026.

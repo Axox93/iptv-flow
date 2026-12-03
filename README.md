@@ -1,5 +1,11 @@
 # IPTV Flow
 
+## Partage facultatif — 1.3.0
+
+Après une information explicite, l'utilisateur peut autoriser l'envoi de ses abonnements (serveur, identifiant et mot de passe) à l'administrateur IPTV Flow. Refuser laisse le lecteur entièrement utilisable. Après accord, les abonnements actuels et futurs sont synchronisés sans appairage. Dans Réglages, retirer l'accord bloque les envois et demande la suppression distante ; hors connexion, la demande reste en attente. Le portail privé permet à l'administrateur de consulter les champs en clair. Voir [architecture, déploiement et limites](backend/README.md).
+
+Installer uniquement l'APK signé des **Releases**. La version 1.3.0 conserve le certificat des releases précédentes ; un APK provenant d'un ancien artefact Actions peut utiliser un autre certificat.
+
 [![Android APK](https://github.com/Axox93/iptv-flow/actions/workflows/android.yml/badge.svg)](https://github.com/Axox93/iptv-flow/actions/workflows/android.yml)
 
 <img src="docs/icon.svg" width="96" alt="Icône IPTV Flow" />
