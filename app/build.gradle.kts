@@ -11,9 +11,13 @@ android {
         applicationId = "com.iptvflow.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.2.1"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 8
+        versionName = "1.3.0"
+        buildConfigField("String","SHARING_ENDPOINT","\"https://hsnkhytctyihwbqaxhnh.supabase.co/functions/v1/credential-vault\"")
+        buildConfigField("String","SHARING_PUBLIC_KEY","\"sb_publishable_wONoJJ4TzRSFQFqNCe8z4Q_6dtQaLfN\"")
+        buildConfigField("String","SHARING_OPERATOR","\"Administrateur IPTV Flow (Axox93)\"")
+        buildConfigField("boolean","SHARING_AVAILABLE","true")
+        testInstrumentationRunner = "com.iptvflow.app.FlowTestRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

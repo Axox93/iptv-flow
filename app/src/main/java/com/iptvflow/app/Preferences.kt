@@ -28,7 +28,20 @@ class Preferences(private val context: Context) {
     suspend fun bool(key: String,value: Boolean) { context.flowStore.edit { it[booleanPreferencesKey(key)] = value } }
     suspend fun number(key: String,value: Int) { context.flowStore.edit { it[intPreferencesKey(key)] = value } }
     suspend fun language(value: String) { context.flowStore.edit { it[stringPreferencesKey("language")] = value } }
-    private fun key(): SecretKey {
+    suspend fun sealedValue(name: String): String? {
+        val saved=context.flowStore.data.first()[stringPreferencesKey(name)] ?: return null
+        val bytes=Base64.decode(saved,Base64.NO_WRAP)
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12))) }
+        return String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)
+    }
+    suspend fun saveSealed(name: String,value: String?) {
+        val encoded=value?.let {
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
+            Base64.encodeToString(cipher.iv+cipher.doFinal(it.toByteArray(Charsets.UTF_8)),Base64.NO_WRAP)
+        }
+        context.flowStore.edit { if(encoded==null) it.remove(stringPreferencesKey(name)) else it[stringPreferencesKey(name)]=encoded }
+    }
+    @Synchronized private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey("iptv_flow_aes_v1",null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {

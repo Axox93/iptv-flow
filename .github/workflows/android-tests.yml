@@ -2,9 +2,14 @@ name: Android emulator validation
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Brouillon de Release recevant le candidat après réussite des tests (facultatif)'
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   instrumented:
@@ -60,9 +65,19 @@ jobs:
           adb shell pm grant com.iptvflow.app android.permission.POST_NOTIFICATIONS
           adb shell cmd package compile -m speed -f com.iptvflow.app
           adb shell cmd package compile -m speed -f com.iptvflow.app.test
-          adb shell am instrument -w -r -e class com.iptvflow.app.NavigationTest,com.iptvflow.app.OfflineTest,com.iptvflow.app.PlaybackTest,com.iptvflow.app.RepositoryTest com.iptvflow.app.test/androidx.test.runner.AndroidJUnitRunner | tee android-tests.log
+          adb shell am instrument -w -r -e class com.iptvflow.app.NavigationTest,com.iptvflow.app.OfflineTest,com.iptvflow.app.PlaybackTest,com.iptvflow.app.RepositoryTest,com.iptvflow.app.SharingTest com.iptvflow.app.test/com.iptvflow.app.FlowTestRunner | tee android-tests.log
           adb logcat -d -s 'FlowRefreshBenchmark:I' '*:S' > catalog-benchmark.log
           grep -Eq '^OK \([0-9]+ tests\)' android-tests.log
+      - name: Candidat privé pour signature locale
+        if: success() && inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = "true"
+          cp app/build/outputs/apk/release/app-release.apk IPTV-Flow-CI-candidate.apk
+          gh release upload "$RELEASE_TAG" IPTV-Flow-CI-candidate.apk --clobber
       - name: Diagnostics Android
         if: always()
         run: |

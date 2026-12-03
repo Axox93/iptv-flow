@@ -14,6 +14,9 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     val repo=(app as FlowApp).repo
     val prefs=repo.prefs
     val offline=(app as FlowApp).offline
+    val sharing=(app as FlowApp).sharing
+    val sharingState=sharing.state.stateIn(viewModelScope,SharingStarted.Eagerly,SharingState())
+    val sharingPrompt=MutableStateFlow(false)
     val downloadPlan=MutableStateFlow<OfflinePlan?>(null)
     val downloadBatch=MutableStateFlow<List<Episode>>(emptyList())
     val downloadBusy=MutableStateFlow(false)
@@ -49,8 +52,15 @@ class FlowViewModel(app: Application): AndroidViewModel(app) {
     private var detailJob: Job?=null
     private val backStack=ArrayDeque<String>()
     init {
+        viewModelScope.launch {
+            val s=sharing.state.first()
+            if(s.enabled) sharing.schedule() else if(s.deletionPending) sharing.enqueue()
+        }
         viewModelScope.launch { settings.map { it.refreshHours }.distinctUntilChanged().collect { (app as FlowApp).schedule(it) } }
         viewModelScope.launch { account.map { it?.id }.distinctUntilChanged().collect { if(playback.value?.offlineId.isNullOrBlank()) closePlayer(); parentalUnlocked.value=false; selected.value=null; detail.value=null; category.value=""; query.value="" } }
+        viewModelScope.launch { combine(accounts,sharingState) { a,s -> a.isNotEmpty() && (s.decision=="undecided" || s.decision=="accepted" && s.version!=SHARING_CONSENT_VERSION && !s.deletionPending) }.collect { ask ->
+            if(ask && sharing.config.ready) sharingPrompt.value=true
+        } }
     }
     fun task(block: suspend ()->Unit) = viewModelScope.launch { try { block() } catch(e:CancellationException) { throw e } catch(e:Exception) { error.value=friendly(e) } }
     fun login(name: String,server: String,user: String,password: String) { if(busy.value) return; task { busy.value=true; status.value="Vérification de l’abonnement…"; try { val a=repo.login(name,server,user,password); backStack.clear(); screen.value="home"; repo.refresh(a) { status.value=it } } finally { busy.value=false; status.value="" } } }

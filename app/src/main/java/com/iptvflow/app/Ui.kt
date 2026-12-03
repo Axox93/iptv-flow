@@ -119,6 +119,10 @@ val LocalLanguage=staticCompositionLocalOf { "fr" }
                     if(error!=null) AlertDialog(onDismissRequest={ vm.error.value=null },title={ Text(tr("Information")) },text={ Text(tr(error!!)) },confirmButton={ FlowButton("Fermer",{ vm.error.value=null }) })
                     if(pending!=null) PinDialog("Contrôle parental",onDismiss={ vm.pendingProtected.value=null },onConfirm={ vm.checkProtected(it) })
                     DownloadDialog(vm)
+                    val sharingPrompt by vm.sharingPrompt.collectAsStateWithLifecycle()
+                    if(sharingPrompt) SharingConsentDialog(vm.sharing.config.operator,
+                        onAccept={ vm.sharingPrompt.value=false; vm.task { vm.sharing.accept() } },
+                        onDecline={ vm.sharingPrompt.value=false; vm.task { vm.sharing.decline() } })
                     val offlinePin by vm.pendingOffline.collectAsStateWithLifecycle()
                     if(offlinePin!=null) PinDialog("Contrôle parental",{ vm.pendingOffline.value=null },{ vm.unlockOffline(it) })
                 }

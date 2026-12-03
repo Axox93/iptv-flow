@@ -20,10 +20,11 @@ data class RefreshReport(val added: Int,val changed: Int,val removed: Int,val ne
     private fun seconds(ms: Long)=String.format(java.util.Locale.FRANCE,"%.1f",ms/1000.0)
 }
 
-class FlowApp: Application() {
+open class FlowApp: Application() {
     val database by lazy { Room.databaseBuilder(this,FlowDatabase::class.java,"iptv_flow.db").build() }
     val prefs by lazy { Preferences(this) }
-    val repo by lazy { Repository(database,prefs) }
+    open val sharing: SharingController by lazy { SharingController(this,prefs) }
+    val repo by lazy { Repository(database,prefs) { sharing.enqueue() } }
     val offline by lazy { OfflineStore(this,prefs) }
     override fun onCreate() { super.onCreate(); androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF) }
     fun schedule(hours: Int) {
@@ -38,7 +39,7 @@ class CatalogWorker(context: android.content.Context,params: WorkerParameters): 
         return try { for(account in repo.dao.accountList()) repo.refresh(account); Result.success() } catch(_:CancellationException) { throw CancellationException() } catch(_:Exception) { Result.retry() }
     }
 }
-class Repository(val db: FlowDatabase,val prefs: Preferences) {
+class Repository(val db: FlowDatabase,val prefs: Preferences,private val accountsChanged: ()->Unit = {}) {
     val dao=db.dao()
     val api=Xtream()
     private val catalogMutex=Mutex()
@@ -50,6 +51,7 @@ class Repository(val db: FlowDatabase,val prefs: Preferences) {
         prefs.saveCredentials(account.id,credentials)
         dao.putAccount(account)
         prefs.active(account.id)
+        accountsChanged()
         return account
     }
     suspend fun refresh(account: Account,kinds: Set<Kind> = Kind.entries.toSet(),progress: (String)->Unit = {}): RefreshReport = catalogMutex.withLock {
@@ -142,6 +144,7 @@ class Repository(val db: FlowDatabase,val prefs: Preferences) {
         db.withTransaction { for(k in Kind.entries) { dao.deleteContent(a,k.name); dao.deleteGroups(a,k.name) }; dao.clearIndex("$a:"); dao.deletePrefs(a); dao.deleteRules(a); dao.deleteWatches(a); dao.clearEpisodes(a); dao.deleteAccount(a) }
         prefs.deleteCredentials(a)
         prefs.active(dao.accountList().firstOrNull()?.id.orEmpty())
+        accountsChanged()
     }
     suspend fun exportPreferences(a: String): String {
         val root=JSONObject().put("format","IPTVFlow-preferences-v1")

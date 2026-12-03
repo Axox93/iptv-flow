@@ -271,6 +271,7 @@ import java.util.*
     }
     LazyColumn(verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item { Text(tr("Réglages"),fontSize=26.sp,fontWeight=FontWeight.Bold) }
+        item { SharingSettings(vm) }
         item { Text(tr("Abonnements"),color=Electric,fontSize=18.sp,fontWeight=FontWeight.Bold) }
         items(accounts,key={it.id}) { a -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(a.name,fontWeight=FontWeight.Bold); Text(a.server,fontSize=12.sp); if(a.updated>0) Text(tr("Actualisé le")+" "+SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(Date(a.updated)),fontSize=12.sp) }
