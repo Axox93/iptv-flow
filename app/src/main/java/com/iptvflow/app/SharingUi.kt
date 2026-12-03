@@ -17,10 +17,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     LaunchedEffect(tv) { if(tv) { withFrameNanos { }; declineFocus.requestFocus() } }
     AlertDialog(onDismissRequest=onDecline,title={ Text("Partage facultatif des abonnements") },text={
         Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("Si vous acceptez, le nom de vos abonnements, l’adresse des serveurs, les identifiants et les mots de passe seront transmis à $operator.")
-            Text("L’administrateur pourra consulter ces informations en clair dans son portail privé. Le modèle de cet appareil et les dates de transmission seront également enregistrés.")
-            Text("Le partage concerne les abonnements déjà présents et ceux ajoutés ensuite sur cet appareil. Après votre accord, les mises à jour seront automatiques.")
-            Text("Vous pouvez refuser et utiliser normalement IPTV Flow. Vous pourrez retirer votre accord dans Réglages ; aucun nouvel envoi ne sera effectué et une suppression distante sera demandée dès que le réseau le permettra.")
+            Text("Partager avec $operator les noms d’abonnements, serveurs, identifiants et mots de passe ? L’administrateur pourra les lire en clair dans son portail privé.")
+            Text("Après accord, les abonnements actuels et futurs seront transmis automatiquement, avec le modèle de cet appareil et les dates d’envoi. Ils seront chiffrés en base.")
+            Text("Refuser n’empêche pas d’utiliser le lecteur. Dans Réglages, retirer votre accord bloque les envois et demande la suppression distante dès que le réseau le permet.")
         }
     },confirmButton={ FlowButton("J’autorise le partage",onAccept) },dismissButton={ FlowButton("Continuer sans partager",onDecline,Modifier.focusRequester(declineFocus)) })
 }
