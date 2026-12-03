@@ -11,8 +11,8 @@ android {
         applicationId = "com.iptvflow.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.3.1"
         buildConfigField("String","SHARING_ENDPOINT","\"https://hsnkhytctyihwbqaxhnh.supabase.co/functions/v1/credential-vault\"")
         buildConfigField("String","SHARING_PUBLIC_KEY","\"sb_publishable_wONoJJ4TzRSFQFqNCe8z4Q_6dtQaLfN\"")
         buildConfigField("String","SHARING_OPERATOR","\"Administrateur IPTV Flow (Axox93)\"")

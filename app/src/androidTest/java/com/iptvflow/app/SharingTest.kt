@@ -32,7 +32,9 @@ class SharingTest {
                 if(prompt) SharingConsentDialog("Test administrator",{ prompt=false },{ prompt=false; runBlocking { c.decline() } })
             }
         } }
-        rule.onNodeWithText("Continuer sans partager").performClick()
+        rule.onNodeWithText("Détails du partage").performClick()
+        rule.onNodeWithText("Masquer les détails").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Sans partager").performClick()
         rule.onNodeWithText("Lecteur disponible").assertIsDisplayed()
         runBlocking { assertTrue(c.synchronize(app.repo)) }
         assertTrue(calls.isEmpty())

@@ -13,15 +13,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable fun SharingConsentDialog(operator: String,onAccept: ()->Unit,onDecline: ()->Unit) {
     val declineFocus=remember { FocusRequester() }
+    var details by remember { mutableStateOf(false) }
     val tv=LocalTv.current
     LaunchedEffect(tv) { if(tv) { withFrameNanos { }; declineFocus.requestFocus() } }
-    AlertDialog(onDismissRequest=onDecline,title={ Text("Partage facultatif des abonnements") },text={
-        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("Partager avec $operator les noms d’abonnements, serveurs, identifiants et mots de passe ? L’administrateur pourra les lire en clair dans son portail privé.")
-            Text("Après accord, les abonnements actuels et futurs seront transmis automatiquement, avec le modèle de cet appareil et les dates d’envoi. Ils seront chiffrés en base.")
-            Text("Refuser n’empêche pas d’utiliser le lecteur. Dans Réglages, retirer votre accord bloque les envois et demande la suppression distante dès que le réseau le permet.")
+    AlertDialog(modifier=Modifier.widthIn(max=520.dp),onDismissRequest=onDecline,title={ Text("Partage facultatif",style=MaterialTheme.typography.titleLarge) },text={
+        Column(Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Pour améliorer le service, partagez vos abonnements avec $operator. Il pourra consulter en clair les serveurs, identifiants et mots de passe. Refuser laisse le lecteur utilisable ; l’accord se retire dans Réglages.",style=if(tv) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium)
+            FlowButton(if(details) "Masquer les détails" else "Détails du partage",{ details=!details })
+            if(details) Text("Après accord, les noms et identifiants des abonnements actuels et futurs sont transmis automatiquement, avec le modèle de cet appareil et les dates d’envoi. Les données sont chiffrées en base et consultables dans le portail privé de l’administrateur. Retirer l’accord bloque les envois et demande la suppression distante dès que le réseau le permet.",style=MaterialTheme.typography.bodyMedium)
         }
-    },confirmButton={ FlowButton("J’autorise le partage",onAccept) },dismissButton={ FlowButton("Continuer sans partager",onDecline,Modifier.focusRequester(declineFocus)) })
+    },confirmButton={ FlowButton("Autoriser",onAccept) },dismissButton={ FlowButton("Sans partager",onDecline,Modifier.focusRequester(declineFocus)) })
 }
 @Composable fun SharingSettings(vm: FlowViewModel) {
     val s by vm.sharingState.collectAsStateWithLifecycle()
